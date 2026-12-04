@@ -1,0 +1,17 @@
+{
+  "name": "nexpod-solar-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nexpod rooftop solar calculator for Tamil Nadu homes (Build Spec, 2 Dec 2026)",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "test": "node --test \"tests/*.test.js\"",
+    "build": "node build.mjs",
+    "vendor": "node vendor.mjs",
+    "postinstall": "node vendor.mjs"
+  },
+  "devDependencies": {
+    "gsap": "3.15.1",
+    "pdfjs-dist": "6.5.438"
+  }
+}

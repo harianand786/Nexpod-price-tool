@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3efe4">
+<meta name="description" content="Size a rooftop solar system for your Tamil Nadu home from your TNEB bills: panels, inverter, cost after subsidy, savings and payback.">
+<title>Nexpod | Solar Calculator</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script>
+  /* Website team: set these before launch. Empty apiBaseUrl = browser-only mode (lead requests go to WhatsApp). */
+  window.NEXPOD_SETTINGS = {
+    apiBaseUrl: '',
+    contactPhone: '+91 98402-17047',  // same number as nexpodenergy.com; shown beside the site-visit button
+    whatsappNumber: '919840217047',   // same as the website's WhatsApp widget
+    homeUrl: 'https://nexpodenergy.com/',
+    // PDF reader for bills (pdf.js). Served from vendor/pdfjs/ next to this page; the one-file build points at a CDN.
+    pdfjsUrl: 'vendor/pdfjs/pdf.min.mjs',
+    pdfjsWorkerUrl: 'vendor/pdfjs/pdf.worker.min.mjs'
+  };
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" id="home" href="https://nexpodenergy.com/" aria-label="Nexpod home"><img src="assets/nexpod-logo-dark.png" alt="Nexpod — Next Gen Energy Solutions" width="420" height="139"></a>
+  <span class="where">Solar Calculator</span>
+  <div class="top-right">
+    <a class="pill call" href="tel:9840217047"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>98402 17047</span></a>
+    <button class="linkbtn pill" id="restart" type="button">Start over</button>
+  </div>
+</header>
+<main>
+  <ol class="rail" id="rail" aria-label="Plan steps"></ol>
+  <div class="work">
+    <section id="screen" aria-live="polite"></section>
+    <aside class="slip" id="slip" aria-label="Your solar estimate"></aside>
+  </div>
+  <div class="mbar" id="mbar" aria-hidden="true"></div>
+  <footer>
+    <div class="foot-top">
+      <div>
+        <img src="assets/nexpod-logo-dark.png" alt="Nexpod" width="420" height="139">
+        <p>Rooftop solar for Tamil Nadu homes. Domestic LA1A connections, on-grid with net metering. Every figure here is an estimate until our engineer surveys your site.</p>
+      </div>
+      <div class="foot-links">
+        <h4>Company</h4>
+        <a href="https://nexpodenergy.com/">Home</a>
+        <a href="https://nexpodenergy.com/contact">Contact Us</a>
+        <a href="tel:9840217047">+91 98402-17047</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Nexpod. All rights reserved.</span>
+      <span>Cleaner Energy. Stronger Tomorrow.</span>
+    </div>
+  </footer>
+</main>
+<div id="report" class="report"></div>
+
+<dialog id="lead" aria-labelledby="leadtitle">
+  <form id="leadform" novalidate>
+    <div class="row"><h2 id="leadtitle">Get a site visit</h2><button type="button" class="linkbtn" id="closelead">Close</button></div>
+    <p class="fine">An engineer checks your roof, wiring and shade, then confirms the system and price. Your plan is attached to the request.</p>
+    <label class="f" for="lname">Your name<input type="text" id="lname" name="name" required maxlength="80" autocomplete="name"></label>
+    <label class="f" for="lphone">Mobile number<input type="tel" id="lphone" name="phone" required inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel-national"></label>
+    <label class="f" for="lservice">TNEB service number (optional)<input type="text" id="lservice" name="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN"></label>
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="lconsent" required> Nexpod may call or message me about this plan.</label>
+    <p class="err" id="leaderr" role="alert"></p>
+    <button class="btn go" style="width:100%">Request my site visit</button>
+    <p id="leadstatus" role="status" class="fine" style="margin-top:12px"></p>
+  </form>
+</dialog>
+
+<script src="vendor/gsap/gsap.min.js"></script>
+<script src="vendor/gsap/ScrollToPlugin.min.js"></script>
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="api.js"></script>
+<script src="billparse.js"></script>
+<script src="billreader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /*
  * NexPoD Solar Calculator — backend adapter (Build Spec: Backend → API).
- * With no baseUrl the calculator runs fully in the browser: bill upload is hidden
+ * With no baseUrl the calculator runs fully in the browser: bill upload can't read bills
  * and lead requests are not sent. Set window.NEXPOD_SETTINGS.apiBaseUrl to connect.
  */
 (function (root) {
@@ -24,10 +24,10 @@
     }
     return {
       enabled: !!base,
-      // → {connection, bills[], totals, warnings[]}
+      // multipart/form-data, one "bills" part per file → {connection, bills[], files[], warnings[]} (README: Bill upload API)
       uploadBills: function (files) {
         var fd = new FormData();
-        Array.prototype.slice.call(files, 0, 6).forEach(function (f) { fd.append('bills', f); });
+        Array.prototype.slice.call(files, 0, 12).forEach(function (f) { fd.append('bills', f, f.name); });
         return call('/api/bills/upload', { method: 'POST', body: fd });
       },
       fetchBills: function (serviceNo) { return json('/api/bills/fetch', { serviceNo: serviceNo }); },

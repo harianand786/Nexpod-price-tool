@@ -3,7 +3,7 @@
 // Replace or add to these with text from real bills as they come in.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../src/billparse.js');
+const P = require('../backend/billparse.js');
 
 const parse = text => P.parseRows(P.rowsFromText(text));
 

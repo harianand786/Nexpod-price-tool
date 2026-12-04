@@ -5,7 +5,7 @@
 # and package-lock.json; this file only lists what you need.
 
 # ---- Software to install first ----
-Node.js >= 22.13.0          # needed by pdfjs-dist; tested on Node 24.12.0
+Node.js >= 22               # "npm test" uses node --test with a glob; tested on Node 24.12.0
 npm >= 10                   # comes with Node.js; tested on npm 11.6.2
 git                         # to clone the repository
 
@@ -18,16 +18,16 @@ git                         # to clone the repository
 
 
 # ---- npm packages (installed by "npm install") ----
-pdfjs-dist == 6.5.438       # reads bill PDFs in the browser (Apache-2.0)
 gsap == 3.15.1              # animates the vehicle and appliance pickers (GSAP standard licence)
-# @napi-rs/canvas 1.2.1 is an optional dependency of pdfjs-dist and is
-# installed automatically; the calculator does not use it directly.
 
 # Everything else comes with Node.js: node:fs, node:http, node:path,
 # node:url and node:test (used by "npm test").
 
+# Bills are read by the backend (POST /api/bills/upload), not in the browser,
+# so the page needs no PDF library. See README, "Bill upload API".
+
 # ---- Setup ----
-# npm install      # installs the packages above and copies pdf.js and GSAP into src/vendor/
+# npm install      # installs the packages above and copies GSAP into src/vendor/
 # npm run dev      # local server at http://localhost:5173
 # npm test         # runs the tests
 # npm run build    # writes dist/nexpod-solar-calculator.html

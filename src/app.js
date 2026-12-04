@@ -65,15 +65,18 @@
   /* ---------- validation per step ---------- */
   function validate(step) {
     if (step === 0) {
-      if (s.service && !/^\d{2}-\d{3}-\d{3}-\d{3}$/.test(s.service)) throw new Error('Service numbers look like 01-234-567-890. Check it, or leave it blank.');
       if (s.mode === 'amount') {
+        // Typed only in this mode; with bills, the service number comes from the backend as printed on the bill.
+        if (s.service && !/^\d{2}-\d{3}-\d{3}-\d{3}$/.test(s.service)) throw new Error('Service numbers look like 01-234-567-890. Check it, or leave it blank.');
         if (!isFinite(s.amount) || s.amount === null) throw new Error('Enter your usual 2-month bill in rupees.');
         usage();
       } else {
+        if (up.busy) throw new Error('Your bills are still uploading. Wait a moment.');
+        if (needsUpload()) throw new Error('Press Upload to read the bills you chose.');
         const filled = s.bills.filter(b => b.units !== '');
-        if (!filled.length) throw new Error('Upload your bill PDFs, or choose “I know my bill amount”.');
+        if (!filled.length) throw new Error('Browse for your bills and press Upload, or choose “I know my bill amount”.');
         const svc = billServices();
-        if (svc.length > 1) throw new Error(`These bills are from ${svc.length} service numbers (${svc.join(', ')}). Remove the ones that aren’t for this home.`);
+        if (svc.length > 1) throw new Error(`These bills are from ${svc.length} service numbers (${svc.join(', ')}). Remove the ones that aren’t for this home and upload again.`);
         for (const b of filled) {
           if (!(+b.units >= 0 && +b.units <= 50000)) throw new Error('Units per bill must be between 0 and 50,000.');
           if (b.amount !== '' && !(+b.amount >= 0)) throw new Error('Bill amounts can’t be negative.');
@@ -110,15 +113,14 @@
   /* ---------- screens ---------- */
   function screen0() {
     let h = head('Step 1 of 6', 'Size solar for your home in about 3 minutes', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
-    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: upload your last 6 bill PDFs</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button></div>`;
+    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: upload your last 6 bills</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button></div>`;
     if (s.mode === 'amount') {
-      // With bills, name and service number come from the bill PDFs; without them the customer can type them.
-      h += `<div class="card"><h3>Your details <span class="opt-l">(optional)</span></h3><p class="fine">They go on your solar plan. If you upload your bill PDFs instead, we take them from the bill. We only keep them on this page, not on your device.</p><div class="two"><label class="f" for="cname">Your name <span class="opt-l">(optional)</span><input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}"></label><label class="f" for="service">TNEB service number <span class="opt-l">(optional)</span><input type="text" id="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN" value="${esc(s.service)}" autocomplete="off"></label></div><p class="fine" style="margin-top:8px">Your service number is printed near the top of your bill.</p></div>`;
+      // With bills, name and service number come from the uploaded bills; without them the customer can type them.
+      h += `<div class="card"><h3>Your details <span class="opt-l">(optional)</span></h3><p class="fine">They go on your solar plan. If you upload your bills instead, we take them from the bill. We only keep them on this page, not on your device.</p><div class="two"><label class="f" for="cname">Your name <span class="opt-l">(optional)</span><input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}"></label><label class="f" for="service">TNEB service number <span class="opt-l">(optional)</span><input type="text" id="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN" value="${esc(s.service)}" autocomplete="off"></label></div><p class="fine" style="margin-top:8px">Your service number is printed near the top of your bill.</p></div>`;
       const ai = amountInfo();
-      h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills as PDFs? <button type="button" class="linkbtn inline" data-mode="bills">Read them instead</button> for a more accurate plan.</p></div>`;
+      h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Upload them instead</button> for a more accurate plan.</p></div>`;
     } else {
-      h += `<div class="card"><div class="drop" id="drop"><div class="drop-txt"><b>Upload your EB bills</b><span>Choose your last 6 bill PDFs, all at once or a few at a time, or one bill-history PDF. We read the units, amount and max demand from each bill, and your name and service number too. Your files are read on this device and never uploaded.</span></div><label class="btn go file" for="pdf">${FILE_IC}${pdfFiles.length ? 'Add more bills' : 'Browse bill PDFs'}</label><input type="file" id="pdf" class="vh" accept="application/pdf,.pdf" multiple></div><div id="pdfstatus" role="status"></div>${fileList()}</div>`;
-      h += readCard();
+      h += billCard() + readCard();
     }
     return h + controls();
   }
@@ -600,15 +602,19 @@
   }
 
   /* ---------- quote slip + phone bar ---------- */
+  // The estimate card. Only the Solar plan screen (step 6) shows it, in the right-hand column (CSS: body.plan-step).
+  function slipCard(r) {
+    const cap = maxPanels(), lit = r.solar.panels;
+    return `<div class="in"><p class="lab">Your estimate</p><div class="big">${r.solar.kwp.toFixed(1)}<small>kWp</small></div><p class="lab" style="margin-top:4px">${r.solar.panels} × ${r.solar.panelW} W panels · ${r.inverter.brand} ${r.inverter.kw} kW inverter</p><div class="roofmeter" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < lit ? 'lit' : ''}"></i>`).join('')}</div><p class="lab" style="margin-bottom:10px">${lit} of ${cap} panels · ${C.systemCapKw} kW home limit</p><div class="row"><span>Home today</span><b>${num(r.usage.nowUnitsYear)} units/yr</b></div><div class="row"><span>EV + appliances</span><b>+${num(r.usage.evUnitsYear + r.usage.appUnitsYear)} units/yr</b></div><div class="row" style="border:0"><span>To cover</span><b>${num(r.usage.totalUnitsYear)} units/yr</b></div></div><div class="foot"><span>Estimated saving a year</span><strong>${inr(r.money.savingYear)}</strong><div class="row"><span>You pay after subsidy</span><b>${inr(r.money.netCost)}</b></div></div>`;
+  }
   function slip() {
-    const { r, err } = compute(), cap = maxPanels();
+    const { r, err } = compute();
     if (err || !r) {
-      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Upload your bill PDFs to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
+      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Upload your bills to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
       $('mbar').innerHTML = `<span>Enter your bill to see your system</span>`;
       return null;
     }
-    const lit = r.solar.panels;
-    $('slip').innerHTML = `<div class="in"><p class="lab">Your estimate</p><div class="big">${r.solar.kwp.toFixed(1)}<small>kWp</small></div><p class="lab" style="margin-top:4px">${r.solar.panels} × ${r.solar.panelW} W panels · ${r.inverter.brand} ${r.inverter.kw} kW inverter</p><div class="roofmeter" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < lit ? 'lit' : ''}"></i>`).join('')}</div><p class="lab" style="margin-bottom:10px">${lit} of ${cap} panels · ${C.systemCapKw} kW home limit</p><div class="row"><span>Home today</span><b>${num(r.usage.nowUnitsYear)} units/yr</b></div><div class="row"><span>EV + appliances</span><b>+${num(r.usage.evUnitsYear + r.usage.appUnitsYear)} units/yr</b></div><div class="row" style="border:0"><span>To cover</span><b>${num(r.usage.totalUnitsYear)} units/yr</b></div></div><div class="foot"><span>Estimated saving a year</span><strong>${inr(r.money.savingYear)}</strong><div class="row"><span>You pay after subsidy</span><b>${inr(r.money.netCost)}</b></div></div>`;
+    $('slip').innerHTML = slipCard(r);
     $('mbar').innerHTML = `<div><strong>${r.solar.kwp.toFixed(1)} kWp</strong> <span>${r.solar.panels} panels</span></div><div style="text-align:right"><span>Saves a year</span><br><b>${inr(r.money.savingYear)}</b></div>`;
     return r;
   }
@@ -636,6 +642,7 @@
     const showReport = s.step === 5 && !!r;
     $('report').innerHTML = showReport ? report(r) : '';
     document.body.classList.toggle('has-report', showReport);
+    document.body.classList.toggle('plan-step', s.step === 5); // the estimate card shows on step 6 only, in the right-hand column
     if (s.step === 5 && r && r.money.paybackYears !== null) drawPayback(r);
     animate();
     if (scroll) $('screen').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -686,7 +693,7 @@
         Object.assign(uiOf(k), { cat: null, edit: false }); render(); return;
       }
       if (b.dataset.kmset) { const t = b.dataset.kmset; s.ev[t].km = +b.dataset.v; syncKm(t); showErr(''); live(); return; }
-      if (b.dataset.rmfile) { pdfFiles = pdfFiles.filter(f => f.id !== +b.dataset.rmfile); applyFiles(); showErr(''); render(); return; }
+      if (b.dataset.rmfile) { removeFile(+b.dataset.rmfile); return; }
       if (b.dataset.ind) { s.induction = +b.dataset.ind; render(); return; }
       if (b.dataset.appstep !== undefined) { s.appStep = +b.dataset.appstep; anim = { kind: 'screen' }; render(); return; }
       if (b.dataset.ac !== undefined) { const i = +b.dataset.ac; s.ac[i] = Math.max(0, Math.min(10, s.ac[i] + +b.dataset.d)); render(); return; }
@@ -699,7 +706,8 @@
       }
       else if (a === 'back') { if (s.step === 3 && s.appStep > 0) appStep(-1); else { s.step--; if (s.step === 3) s.appStep = 2; render(true); } }
       else if (a === 'usebills') { s.mode = 'bills'; s.step = 0; render(true); }
-      else if (a === 'clearpdfs') { pdfFiles = []; applyFiles(); showErr(''); render(); }
+      else if (a === 'clearbills') { clearBills(); showErr(''); render(); }
+      else if (a === 'upload') { showErr(''); uploadBills(); }
       else if (a === 'visit') openLead();
       else if (a === 'print') window.print();
       else if (a === 'copy') {
@@ -736,90 +744,158 @@
     const x = e.target;
     if (x.id === 'district') { s.district = x.value; live(); }
     else if (x.id === 'roofUnit') { const f = x.value === 'm' ? 0.3048 : 1 / 0.3048; ['length', 'width'].forEach(k => { if (s.roof[k]) s.roof[k] = +(s.roof[k] * f).toFixed(2); }); s.roof.unit = x.value; render(); }
-    else if (x.id === 'pdf') { readBillPdfs(x.files); x.value = ''; }
+    else if (x.id === 'billfiles') { addFiles(x.files); x.value = ''; }
   });
-  // Drag bill PDFs onto the drop zone
+  // Drag bills onto the drop zone: they join the list, ready to upload
   ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } }));
-  ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.remove('over'); if (t === 'drop') readBillPdfs(e.dataTransfer.files); } }));
+  ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.remove('over'); if (t === 'drop' && !up.busy) addFiles(e.dataTransfer.files); } }));
 
-  /* ---------- bill PDFs, read in the browser ----------
-     The customer uploads bill PDFs (all at once or a few at a time); every figure on step 1 comes from them:
-     units, amount, max demand, sanctioned load, phase, Solar RTS, name and service number. Nothing is typed in. */
-  let pdfFiles = [], fileSeq = 0;            // this visit's files: { id, name, text, parsed | null, problem }
+  /* ---------- bill upload ----------
+     The customer browses for their bills (several at once, or a few at a time), then presses Upload. All the files go
+     to the backend in one request (POST {apiBaseUrl}/api/bills/upload, see README "Bill upload API"), which reads them
+     and sends back the figures. Nothing is read in the browser, and nothing on step 1 is typed in. */
+  const MAX_FILES = 12, MAX_MB = 10;
+  const BILL_EXT = /\.(pdf|jpe?g|png)$/i, BILL_MIME = /^(application\/pdf|image\/(jpeg|png))$/i;
+  let billFiles = [], fileSeq = 0;   // this visit's files: { id, file, status: 'ready' | 'done' | 'bad', note }
+  let up = { busy: false, changed: false, error: '', services: [], warnings: [] };
   let billWho = { name: '', service: '' };   // the name and service number the bills last gave us
   const month = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
-  const FILE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>';
-  const DOC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // 11 digits from the backend → NN-NNN-NNN-NNN, as printed on TNEB bills; anything else is shown as sent.
+  const svcFmt = v => { const d = String(v).replace(/\D/g, ''); return d.length === 11 ? [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8)].join('-') : String(v).trim(); };
+  const mb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  const FOLDER_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const UP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
+  const DOC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
 
-  // Service numbers on the files read so far. More than one means bills from different connections were mixed.
-  const billServices = () => [...new Set(pdfFiles.filter(f => f.parsed && f.parsed.serviceNo).map(f => f.parsed.serviceNo))];
+  // Service numbers the backend found. More than one means bills from different connections were mixed.
+  const billServices = () => up.services;
+  const needsUpload = () => billFiles.length > 0 && up.changed;
 
-  // All files read so far → the bills, connection, name and service number used for the plan.
-  function applyFiles() {
-    const m = window.NexpodBillParse.merge(pdfFiles.filter(f => f.parsed).map(f => f.parsed), 6);
-    s.bills = Array.from({ length: 6 }, (_, i) => { const b = m.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
-    s.conn = { sanctioned: m.sanctionedLoadKw ? String(m.sanctionedLoadKw) : '', phase: m.phase || '', rts: !!m.solarRts };
+  function billCard() {
+    const n = billFiles.length, ready = needsUpload();
+    const upLabel = up.busy ? 'Uploading…' : ready ? `Upload ${plural(n, 'bill', 'bills')}` : n ? 'Uploaded' : 'Upload';
+    let h = `<div class="card"><div class="drop" id="drop"><div class="drop-txt"><b>Upload your EB bills</b><span>Browse for your last 6 bills, PDFs or photos. You can pick several at once, or a few at a time. Then press Upload and we read the units, amount and max demand from each bill, and your name and service number too.</span></div>`
+      + `<div class="drop-btns"><label class="btn plain file${up.busy ? ' off' : ''}" for="billfiles">${FOLDER_IC}Browse</label><input type="file" id="billfiles" class="vh" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple ${up.busy ? 'disabled' : ''}>`
+      + `<button type="button" class="btn go" data-act="upload" ${ready && !up.busy ? '' : 'disabled'}>${UP_IC}${upLabel}</button></div></div>`;
+    h += `<div id="pdfstatus" role="status">${up.error ? `<div class="notice warn">${esc(up.error)}</div>` : ''}</div>`;
+    if (n) h += `<ul class="pf-list">${billFiles.map(f => `<li class="${f.status === 'bad' ? 'bad' : f.status === 'done' ? 'done' : ''}"><span class="pf-ic">${DOC_IC}</span><span class="pf-txt"><b>${esc(f.file.name)}</b><small>${esc(f.note)}</small></span><button type="button" class="pf-x" data-rmfile="${f.id}" aria-label="Remove ${esc(f.file.name)}" ${up.busy ? 'disabled' : ''}>×</button></li>`).join('')}</ul>`
+      + `<p class="fine pf-foot">${plural(n, 'file', 'files')} · ${mb(billFiles.reduce((t, f) => t + f.file.size, 0))}${ready ? ' · press <b>Upload</b> to read them' : ''}</p>`;
+    h += `<p class="fine pf-foot">Your bills are sent to Nexpod only to read these figures.</p>`;
+    return h + '</div>';
+  }
+
+  function addFiles(list) {
+    const all = Array.from(list || []), skipped = [];
+    for (const f of all) {
+      if (!BILL_EXT.test(f.name) && !BILL_MIME.test(f.type)) { skipped.push(`${f.name} isn’t a PDF, JPG or PNG.`); continue; }
+      if (f.size > MAX_MB * 1048576) { skipped.push(`${f.name} is over ${MAX_MB} MB.`); continue; }
+      if (billFiles.some(x => x.file.name === f.name && x.file.size === f.size)) continue; // already in the list
+      if (billFiles.length >= MAX_FILES) { skipped.push(`Up to ${MAX_FILES} files in all, so the rest were left out.`); break; }
+      billFiles.push({ id: ++fileSeq, file: f, status: 'ready', note: `Ready to upload · ${mb(f.size)}` });
+      up.changed = true;
+    }
+    up.error = skipped.join(' ');
+    showErr(''); render();
+  }
+  function removeFile(id) {
+    billFiles = billFiles.filter(f => f.id !== id);
+    if (!billFiles.length) clearBills(); else up.changed = true;
+    showErr(''); render();
+  }
+  function clearBills() {
+    billFiles = []; up = { busy: false, changed: false, error: '', services: [], warnings: [] };
+    applyBills({ bills: [], conn: {}, name: '', service: '' });
+  }
+
+  // The backend's answer → plain figures. Lenient about field names; see README "Bill upload API" for the contract.
+  function fromServer(res) {
+    res = res || {};
+    const c = res.connection || {}, numv = v => (v === null || v === undefined || v === '' || !isFinite(+v) ? null : +v);
+    const pick = (o, ...k) => { for (const x of k) if (o[x] !== undefined && o[x] !== null && o[x] !== '') return o[x]; return null; };
+    const iso = v => { const m = String(v || '').match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : ''; };
+    const ph = String(pick(c, 'phase') || '').toLowerCase();
+    const bills = (Array.isArray(res.bills) ? res.bills : []).map(b => ({
+      date: iso(pick(b, 'date', 'billDate', 'assessmentDate')),
+      units: numv(pick(b, 'units', 'consumption', 'unitsConsumed')),
+      amount: numv(pick(b, 'amount', 'billAmount')),
+      maxDemandKw: numv(pick(b, 'maxDemandKw', 'maxDemand')),
+      serviceNo: pick(b, 'serviceNo', 'serviceNumber')
+    })).filter(b => b.units !== null && b.units >= 0 && b.units <= 50000);
+    if (bills.length && bills.every(b => b.date)) bills.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const files = Array.isArray(res.files) ? res.files : [];
+    const service = pick(c, 'serviceNo', 'serviceNumber');
+    const services = [...new Set([service, ...bills.map(b => b.serviceNo), ...files.map(f => f && pick(f, 'serviceNo', 'serviceNumber'))].filter(Boolean).map(svcFmt))];
+    return {
+      bills: bills.slice(-6), files, services,
+      name: String(pick(c, 'name', 'consumerName') || '').trim().slice(0, 60),
+      service: service ? svcFmt(service) : '',
+      conn: {
+        sanctionedLoadKw: numv(pick(c, 'sanctionedLoadKw', 'sanctionedLoad')),
+        phase: /^(3|three|iii)/.test(ph) ? 'three' : /^(1|single|i)\b/.test(ph) ? 'single' : '',
+        solarRts: pick(c, 'solarRts') === true || /^y/i.test(String(pick(c, 'solarRts') || ''))
+      },
+      warnings: (Array.isArray(res.warnings) ? res.warnings : []).map(w => typeof w === 'string' ? w : w && w.message).filter(Boolean)
+    };
+  }
+
+  // Figures from the backend → the bills, connection, name and service number used for the plan.
+  function applyBills(r) {
+    s.bills = Array.from({ length: 6 }, (_, i) => { const b = r.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
+    s.conn = { sanctioned: r.conn.sanctionedLoadKw > 0 && r.conn.sanctionedLoadKw <= 100 ? String(r.conn.sanctionedLoadKw) : '', phase: r.conn.phase || '', rts: !!r.conn.solarRts };
     // The bill's name and service number win. If the bills have none, keep what the customer typed but drop an old bill's.
-    s.name = m.name || (s.name === billWho.name ? '' : s.name);
-    s.service = m.serviceNo || (s.service === billWho.service ? '' : s.service);
-    billWho = { name: m.name || '', service: m.serviceNo || '' };
+    s.name = r.name || (s.name === billWho.name ? '' : s.name);
+    s.service = r.service || (s.service === billWho.service ? '' : s.service);
+    billWho = { name: r.name || '', service: r.service || '' };
   }
 
-  function fileList() {
-    if (!pdfFiles.length) return '';
-    return `<ul class="pf-list">${pdfFiles.map(f => {
-      const p = f.parsed, n = p ? p.bills.length : 0, dates = p ? p.bills.map(b => b.date).filter(Boolean).sort() : [];
-      const span = dates.length ? ` · ${month(dates[0])}${dates.length > 1 && dates[dates.length - 1] !== dates[0] ? ` to ${month(dates[dates.length - 1])}` : ''}` : '';
-      const sub = f.problem ? esc(f.problem) : `${plural(n, 'bill', 'bills')}${span}${p.serviceNo ? ` · Service no. ${esc(p.serviceNo)}` : ''}`;
-      return `<li class="${f.problem ? 'bad' : ''}"><span class="pf-ic">${DOC_IC}</span><span class="pf-txt"><b>${esc(f.name)}</b><small>${sub}</small></span><button type="button" class="pf-x" data-rmfile="${f.id}" aria-label="Remove ${esc(f.name)}">×</button></li>`;
-    }).join('')}</ul>`;
+  function uploadBills() {
+    if (!needsUpload() || up.busy) return;
+    if (!API.enabled) { up.error = 'Bill upload isn’t connected yet. For now, choose “I know my bill amount”.'; render(); return; }
+    up.busy = true; up.error = ''; render();
+    const sent = billFiles.slice();
+    API.uploadBills(sent.map(f => f.file)).then(res => {
+      const r = fromServer(res);
+      // Per-file results, when the backend sends them (matched by file name, else by position)
+      sent.forEach((f, i) => {
+        const x = r.files.find(y => y && y.name === f.file.name) || r.files[i];
+        const err = x && (x.error || x.message);
+        if (x && (err || x.ok === false)) { f.status = 'bad'; f.note = String(err || 'We couldn’t read this file.'); return; }
+        const n = x && isFinite(x.bills) ? +x.bills : x && Array.isArray(x.bills) ? x.bills.length : null;
+        const svc = x && (x.serviceNo || x.serviceNumber);
+        f.status = 'done'; f.note = `${n === null ? 'Read' : plural(n, 'bill', 'bills')}${svc ? ` · Service no. ${svcFmt(svc)}` : ''}`;
+      });
+      applyBills(r);
+      up.services = r.services; up.warnings = r.warnings; up.changed = false;
+      if (!r.bills.length) up.error = 'We couldn’t find Consumption or Bill Amount in these files. Try a clearer copy, or choose “I know my bill amount”.';
+    }).catch(e => {
+      up.error = e instanceof TypeError ? 'We couldn’t reach our server. Check your connection and press Upload again.' : `${e.message} Press Upload to try again.`;
+    }).finally(() => { up.busy = false; render(); });
   }
 
-  // Read-only summary of what the bills gave us. To change a figure, the customer removes or replaces a file.
+  // Read-only summary of what the backend read. To change a figure, the customer removes or replaces a file.
   function readCard() {
     const rows = s.bills.map((b, i) => ({ b, i })).filter(x => x.b.units !== '');
     if (!rows.length) return '';
     const svc = billServices(), none = '<span class="rd-none">Not on the bill</span>';
-    const item = (k, v) => `<div><dt>${k}</dt><dd>${v ? `<b>${esc(v)}</b>` : none}</dd></div>`;
+    const item = (k, v, nw) => `<div${nw ? ' class="rd-svc"' : ''}><dt>${k}</dt><dd>${v ? `<b>${nw ? String(v).split(", ").map(x => `<span class="nw">${esc(x)}</span>`).join(", ") : esc(v)}</b>` : none}</dd></div>`;
     const amt = b => b.amount !== '' ? inr(+b.amount) : `${inr(E.bill(+b.units, C))}*`;
     const missing = [];
     if (rows.every(x => x.b.demand === '')) missing.push('max demand');
     if (!s.conn.sanctioned) missing.push('sanctioned load');
     if (!s.conn.phase) missing.push('phase');
-    let h = `<div class="card"><div class="card-head"><h3>What we read from your bills</h3><button type="button" class="linkbtn" data-act="clearpdfs">Remove all</button></div>`;
-    h += `<dl class="rd-who">${item('Name', s.name)}${item(svc.length > 1 ? 'Service numbers' : 'Service number', svc.length > 1 ? svc.join(', ') : s.service)}${item('Sanctioned load', s.conn.sanctioned && `${s.conn.sanctioned} kW`)}${item('Phase', s.conn.phase && (s.conn.phase === 'three' ? '3 phase' : 'Single phase'))}${item('Solar RTS', s.conn.rts ? 'Yes' : 'No')}</dl>`;
-    if (svc.length > 1) h += `<div class="notice warn"><b>These bills are from ${svc.length} different service numbers.</b> Remove the ones that aren’t for this home, so we size solar for one connection.</div>`;
+    let h = `<div class="card"><div class="card-head"><h3>What we read from your bills</h3><button type="button" class="linkbtn" data-act="clearbills">Remove all</button></div>`;
+    if (needsUpload()) h += '<div class="notice">You’ve changed the files. Press <b>Upload</b> to read them again.</div>';
+    h += `<dl class="rd-who">${item('Name', s.name)}${item(svc.length > 1 ? 'Service numbers' : 'Service number', svc.length > 1 ? svc.join(', ') : s.service, true)}${item('Sanctioned load', s.conn.sanctioned && `${s.conn.sanctioned} kW`)}${item('Phase', s.conn.phase && (s.conn.phase === 'three' ? '3 phase' : 'Single phase'))}${item('Solar RTS', s.conn.rts ? 'Yes' : 'No')}</dl>`;
+    if (svc.length > 1) h += `<div class="notice warn"><b>These bills are from ${svc.length} different service numbers.</b> Remove the ones that aren’t for this home and upload again, so we size solar for one connection.</div>`;
+    up.warnings.forEach(w => { h += `<div class="notice warn">${esc(w)}</div>`; });
     h += `<div class="scroll"><table class="bills"><thead><tr><th>Bill</th><th class="n">Units</th><th class="n">Amount</th><th class="n">Max demand</th></tr></thead><tbody>${rows.map((x, k) => `<tr><td>${x.b.date ? month(x.b.date) : `Bill ${k + 1}`}${rows.length > 1 && k === 0 ? ' <span class="rd-tag">oldest</span>' : rows.length > 1 && k === rows.length - 1 ? ' <span class="rd-tag">latest</span>' : ''}</td><td class="n">${num(+x.b.units)}</td><td class="n">${amt(x.b)}</td><td class="n">${x.b.demand !== '' ? `${(+x.b.demand).toFixed(2)} kW` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
     const notes = [];
     if (rows.some(x => x.b.amount === '')) notes.push('* Not found on the bill, so worked out from the TNEB tariff.');
     if (missing.length) notes.push(`We couldn’t find ${missing.join(', ')} on your bills. That’s fine: we check ${missing.length === 1 ? 'it' : 'them'} at the site visit.`);
     if (rows.length < 6) notes.push(`${plural(rows.length, 'bill', 'bills')} so far. Add the rest of your last 6 for a more accurate size.`);
-    notes.push('Check these against your bills. If one looks wrong, remove that file and upload a clearer copy.');
-    h += notes.map(t => `<p class="fine rd-note">${t}</p>`).join('');
-    const text = pdfFiles.filter(f => f.text && f.text.trim()).map(f => `— ${f.name} —\n${f.text}`).join('\n\n');
-    if (text) h += `<details class="pdftext"><summary>Show the text we read</summary><pre>${esc(text.slice(0, 20000))}</pre></details>`;
-    return h + '</div>';
-  }
-
-  function readBillPdfs(fileList) {
-    const st = $('pdfstatus');
-    const all = Array.from(fileList || []), files = all.filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-    if (!files.length) { st.innerHTML = '<div class="notice warn">Choose PDF files. Photos of a bill can’t be read: download the bill PDF from the TNPDCL website or app.</div>'; return; }
-    if (pdfFiles.length + files.length > 12) { st.innerHTML = '<div class="notice warn">Up to 12 PDFs in all. Remove some before adding more.</div>'; return; }
-    st.innerHTML = `<div class="notice">Reading ${plural(files.length, 'PDF', 'PDFs')}…</div>`;
-    const P = window.NexpodBillParse;
-    Promise.all(files.map(f => window.NexpodBillReader.read(f, SET).then(res => ({ name: f.name, text: res.text, parsed: P.parseRows(res.rows) }), err => ({ name: f.name, text: '', parsed: null, problem: err.message }))))
-      .then(list => {
-        list.forEach(x => {
-          if (x.parsed && x.parsed.textLength < 20) { x.parsed = null; x.problem = 'This looks like a scanned picture, so there’s no text to read. Download the bill PDF from TNPDCL instead.'; }
-          else if (x.parsed && !x.parsed.bills.length) { x.parsed = null; x.problem = 'We couldn’t find Consumption or Bill Amount in this file.'; }
-          pdfFiles.push(Object.assign({ id: ++fileSeq }, x));
-        });
-        applyFiles();
-        render();
-        if (all.length > files.length) $('pdfstatus').innerHTML = `<div class="notice warn">${all.length - files.length === 1 ? '1 file wasn’t a PDF and was' : `${all.length - files.length} files weren’t PDFs and were`} skipped.</div>`;
-      });
+    notes.push('Check these against your bills. If one looks wrong, remove that file, add a clearer copy and upload again.');
+    return h + notes.map(t => `<p class="fine rd-note">${t}</p>`).join('') + '</div>';
   }
 
   /* ---------- lead dialog ---------- */
@@ -852,7 +928,7 @@
     }
   };
 
-  $('restart').onclick = () => { s = fresh(); pdfFiles = []; billWho = { name: '', service: '' }; render(true); };
+  $('restart').onclick = () => { clearBills(); s = fresh(); billWho = { name: '', service: '' }; render(true); };
 
   // "Save as PDF" names the file after the page title: make it the customer's plan while printing the report.
   const pageTitle = document.title;

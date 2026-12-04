@@ -162,6 +162,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .slip .foot .row b{color:#0a0a0a}
 .slip .empty{padding:28px 24px}
 .slip .empty h2{color:var(--accent-text)}
+/* The estimate card (and its phone bar) show on the Solar plan screen only. Steps 1–5 use the full width */
+body:not(.plan-step) .work{grid-template-columns:minmax(0,1fr)}
+body:not(.plan-step) #slip,body:not(.plan-step) .mbar{display:none!important}
 .mbar{display:none}
 
 /* Result */
@@ -270,6 +273,14 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 .drop-txt span{display:block;font-size:13.5px;color:var(--gray-300)}
 .btn.file{cursor:pointer}
 .btn.file svg{width:18px;height:18px}
+.drop-btns{display:flex;gap:10px;flex-wrap:wrap}
+.drop-btns .btn{padding:13px 22px}
+.drop-btns .btn svg{width:18px;height:18px}
+.btn:disabled,.btn.off{opacity:.45;cursor:not-allowed;transform:none}
+.btn.go:disabled:hover{background:var(--accent)}
+.pf-list li.done .pf-ic{background:var(--accent);color:#0a0a0a}
+.pf-foot{margin:10px 0 0}
+.pf-x:disabled{opacity:.4;cursor:not-allowed}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #pdfstatus:empty{display:none}
 #pdfstatus .notice{margin:12px 0 0}
@@ -290,10 +301,12 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 .pf-list li.bad .pf-txt small{color:var(--warn-ink)}
 .pf-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid transparent;background:none;font-size:22px;line-height:1;color:var(--gray-300)}
 .pf-x:hover{border-color:var(--line-strong);color:var(--ink);background:var(--glass)}
-.rd-who{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:14px 0 6px}
-.rd-who div{padding:10px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.rd-who{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.rd-who div{flex:1 1 110px;padding:10px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
 .rd-who dt{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--gray-500)}
 .rd-who dd{margin:3px 0 0;font-size:15.5px;overflow-wrap:anywhere}
+.rd-who .nw{white-space:nowrap}
+.rd-who .rd-svc{flex:1 1 auto}
 .rd-none{font-size:14px;color:var(--gray-500)}
 .rd-tag{margin-left:6px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--gray-500)}
 .rd-note{margin:8px 0 0}

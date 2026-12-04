@@ -12,15 +12,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script>
-  /* Website team: set these before launch. Empty apiBaseUrl = browser-only mode (lead requests go to WhatsApp). */
+  /* Website team: set these before launch. apiBaseUrl is where bills are uploaded and read (POST /api/bills/upload)
+     and where site-visit requests go. Empty = no backend: bill upload is off and lead requests go to WhatsApp. */
   window.NEXPOD_SETTINGS = {
     apiBaseUrl: '',
     contactPhone: '+91 98402-17047',  // same number as nexpodenergy.com; shown beside the site-visit button
     whatsappNumber: '919840217047',   // same as the website's WhatsApp widget
-    homeUrl: 'https://nexpodenergy.com/',
-    // PDF reader for bills (pdf.js). Served from vendor/pdfjs/ next to this page; the one-file build points at a CDN.
-    pdfjsUrl: 'vendor/pdfjs/pdf.min.mjs',
-    pdfjsWorkerUrl: 'vendor/pdfjs/pdf.worker.min.mjs'
+    homeUrl: 'https://nexpodenergy.com/'
   };
 </script>
 </head>
@@ -80,8 +78,6 @@
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="api.js"></script>
-<script src="billparse.js"></script>
-<script src="billreader.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

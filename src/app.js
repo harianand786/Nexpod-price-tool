@@ -10,14 +10,13 @@
   const STEPS = ['Your connection', 'Your usage', 'Future EV', 'New appliances', 'Your home', 'Solar plan'];
   const OPTIONAL = [2, 3];
   const KEY = 'nexpod-solar-v1';
-  const SAMPLE = { bills: [[610, 4.2], [742, 4.6], [968, 5.1], [835, 4.8], [760, 4.5], [690, 4.3]], sanctioned: 5, phase: 'three' };
   const GAP = E.amountGap(C), MAXAMT = Math.floor(E.maxBillAmount(C));
   const maxPanels = () => Math.floor(C.systemCapKw / (C.defaultPanelW / 1000) + 1e-9);
 
   const fresh = () => ({
     v: 1, step: 0, furthest: 0, mode: 'amount', amount: 4000, name: '', service: '',
     bills: Array.from({ length: 6 }, () => ({ units: '', amount: '', demand: '' })),
-    conn: { sanctioned: '', phase: '', rts: false }, sample: false,
+    conn: { sanctioned: '', phase: '', rts: false },
     ev: { bike: { on: false, size: 1, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 1, model: -1, distance: 0, km: C.distance.car[0] } },
     ac: [0, 0, 0], induction: 0, geyser: false, acType: [0, 0, 0], indType: 0, heatType: 0, appStep: 0, phase: 'single', district: C.defaultDistrict,
     roof: { unit: 'ft', length: '', width: '' }
@@ -26,9 +25,17 @@
   // tab closes), so a page refresh doesn't lose them. Everything else is remembered on the device between visits.
   const ME = KEY + '-me';
   const loadMe = () => { try { const m = JSON.parse(sessionStorage.getItem(ME)) || {}; return { name: String(m.name || ''), service: String(m.service || '') }; } catch { return { name: '', service: '' }; } };
-  const load = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && x.v === 1 ? Object.assign(fresh(), x, { pdfNote: null }, loadMe()) : null; } catch { return null; } };
+  const load = () => {
+    try {
+      const x = JSON.parse(localStorage.getItem(KEY));
+      if (!x || x.v !== 1) return null;
+      if (x.sample) { const f = fresh(); x.bills = f.bills; x.conn = f.conn; } // sample bills were removed: don't bring them back as "read"
+      delete x.sample; delete x.pdfNote;
+      return Object.assign(fresh(), x, loadMe());
+    } catch { return null; }
+  };
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', pdfNote: null }))); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '' }))); } catch { /* storage unavailable */ }
     try { if (s.name || s.service) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
   };
   let s = load() || Object.assign(fresh(), loadMe());
@@ -64,13 +71,14 @@
         usage();
       } else {
         const filled = s.bills.filter(b => b.units !== '');
-        if (!filled.length) throw new Error('Enter the units from at least one bill, or try the sample bills.');
+        if (!filled.length) throw new Error('Upload your bill PDFs, or choose “I know my bill amount”.');
+        const svc = billServices();
+        if (svc.length > 1) throw new Error(`These bills are from ${svc.length} service numbers (${svc.join(', ')}). Remove the ones that aren’t for this home.`);
         for (const b of filled) {
           if (!(+b.units >= 0 && +b.units <= 50000)) throw new Error('Units per bill must be between 0 and 50,000.');
           if (b.amount !== '' && !(+b.amount >= 0)) throw new Error('Bill amounts can’t be negative.');
           if (b.demand !== '' && !(+b.demand >= 0 && +b.demand <= 100)) throw new Error('Max demand must be between 0 and 100 kW.');
         }
-        if (s.conn.sanctioned !== '' && !(+s.conn.sanctioned > 0 && +s.conn.sanctioned <= 100)) throw new Error('Sanctioned load must be between 0.1 and 100 kW.');
       }
     }
     if (step === 2) for (const t of ['bike', 'car']) if (s.ev[t].on && !(s.ev[t].km >= C.ev.minKm && s.ev[t].km <= C.ev.maxKm)) throw new Error(`Daily driving must be between ${C.ev.minKm} and ${C.ev.maxKm} km.`);
@@ -102,15 +110,15 @@
   /* ---------- screens ---------- */
   function screen0() {
     let h = head('Step 1 of 6', 'Size solar for your home in about 3 minutes', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
-    h += `<div class="card"><h3>Your details <span class="opt-l">(optional)</span></h3><p class="fine">They go on your solar plan. ${s.mode === 'bills' ? 'Reading your bill PDF below fills them in for you.' : 'If you read your bill PDFs instead, we fill them in from the bill.'} We only keep them on this page, not on your device.</p><div class="two"><label class="f" for="cname">Your name <span class="opt-l">(optional)</span><input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}"></label><label class="f" for="service">TNEB service number <span class="opt-l">(optional)</span><input type="text" id="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN" value="${esc(s.service)}" autocomplete="off"></label></div><p class="fine" style="margin-top:8px">Your service number is printed near the top of your bill.</p></div>`;
-    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: your last 6 bills, a full year of use</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button></div>`;
+    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: upload your last 6 bill PDFs</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button></div>`;
     if (s.mode === 'amount') {
+      // With bills, name and service number come from the bill PDFs; without them the customer can type them.
+      h += `<div class="card"><h3>Your details <span class="opt-l">(optional)</span></h3><p class="fine">They go on your solar plan. If you upload your bill PDFs instead, we take them from the bill. We only keep them on this page, not on your device.</p><div class="two"><label class="f" for="cname">Your name <span class="opt-l">(optional)</span><input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}"></label><label class="f" for="service">TNEB service number <span class="opt-l">(optional)</span><input type="text" id="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN" value="${esc(s.service)}" autocomplete="off"></label></div><p class="fine" style="margin-top:8px">Your service number is printed near the top of your bill.</p></div>`;
       const ai = amountInfo();
       h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills as PDFs? <button type="button" class="linkbtn inline" data-mode="bills">Read them instead</button> for a more accurate plan.</p></div>`;
     } else {
-      h += `<div class="card"><div class="drop" id="drop"><div class="drop-txt"><b>Read your bills from PDF</b><span>Choose up to 6 bill PDFs, or one bill-history PDF. We fill in Consumption, Bill Amount and Max Dmd for you. Your files are read on this device and never uploaded.</span></div><label class="btn go file" for="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>Choose bill PDFs</label><input type="file" id="pdf" class="vh" accept="application/pdf,.pdf" multiple></div><div id="pdfstatus" role="status">${pdfNoteHtml()}</div></div>`;
-      h += `<div class="card"><div class="card-head"><h3>Your last 6 bills</h3><button type="button" class="linkbtn" data-act="${s.sample ? 'clearbills' : 'sample'}">${s.sample ? 'Clear sample bills' : 'Try sample bills'}</button></div><p class="fine">Copy <b>Consumption</b> (units), <b>Bill Amount</b> and <b>Max Dmd</b> from each bill, oldest first. Leave the amount blank and we’ll work it out from the tariff.</p>${s.sample ? '<div class="notice">Sample bills for exploring. They are not from a real connection.</div>' : ''}<div class="scroll"><table class="bills"><thead><tr><th>Bill</th><th>Units (kWh)</th><th>Amount (₹)</th><th>Max demand (kW)</th></tr></thead><tbody>${s.bills.map((b, i) => `<tr><td>${i + 1}${i === 0 ? ' · oldest' : i === 5 ? ' · latest' : ''}</td><td><input type="number" min="0" step="any" inputmode="decimal" data-bill="${i}" data-k="units" value="${esc(b.units)}" aria-label="Bill ${i + 1} units"></td><td><input type="number" min="0" step="any" inputmode="decimal" data-bill="${i}" data-k="amount" value="${esc(b.amount)}" placeholder="${b.units !== '' && +b.units >= 0 ? num(E.bill(+b.units, C)) : ''}" aria-label="Bill ${i + 1} amount"></td><td><input type="number" min="0" step="any" inputmode="decimal" data-bill="${i}" data-k="demand" value="${esc(b.demand)}" aria-label="Bill ${i + 1} max demand"></td></tr>`).join('')}</tbody></table></div>`;
-      h += `<div class="three"><label class="f" for="sanctioned">Sanctioned load (kW)<input type="number" id="sanctioned" min="0" step="any" inputmode="decimal" value="${esc(s.conn.sanctioned)}" placeholder="e.g. 5"></label><label class="f" for="cphase">Phase on the bill<select id="cphase"><option value="">Not sure</option><option value="single" ${s.conn.phase === 'single' ? 'selected' : ''}>Single phase</option><option value="three" ${s.conn.phase === 'three' ? 'selected' : ''}>3 phase</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="rts" ${s.conn.rts ? 'checked' : ''}> Bill says Solar RTS: YES</label></div></div>`;
+      h += `<div class="card"><div class="drop" id="drop"><div class="drop-txt"><b>Upload your EB bills</b><span>Choose your last 6 bill PDFs, all at once or a few at a time, or one bill-history PDF. We read the units, amount and max demand from each bill, and your name and service number too. Your files are read on this device and never uploaded.</span></div><label class="btn go file" for="pdf">${FILE_IC}${pdfFiles.length ? 'Add more bills' : 'Browse bill PDFs'}</label><input type="file" id="pdf" class="vh" accept="application/pdf,.pdf" multiple></div><div id="pdfstatus" role="status"></div>${fileList()}</div>`;
+      h += readCard();
     }
     return h + controls();
   }
@@ -144,7 +152,7 @@
         + `<div class="u-plot"><div class="u-area">${rows.length > 1 ? `<i class="u-avg" style="bottom:${(avg / top * 100).toFixed(1)}%"></i>` : ''}`
         + rows.map(x => `<div class="u-col${x.u === top && rows.length > 1 ? ' hi' : ''}"><i style="height:${Math.max(3, x.u / top * 100).toFixed(1)}%"><b>${num(x.u)}</b></i></div>`).join('') + `</div></div>`
         + `<div class="u-labels">${rows.map(x => `<span>${esc(label(x))}<em>${amt(x)}</em></span>`).join('')}</div>`
-        + `${rows.some(x => x.b.amount === '') ? '<p class="fine" style="margin:12px 0 0">* Worked out from the tariff.</p>' : ''}${s.sample ? '<p class="fine" style="margin:6px 0 0">Sample bills, not from a real connection.</p>' : ''}`
+        + `${rows.some(x => x.b.amount === '') ? '<p class="fine" style="margin:12px 0 0">* Worked out from the tariff.</p>' : ''}`
         + `${us.sanctionedLoadKw || us.maxDemandKw ? `<div class="u-conn"><span>Sanctioned load <b>${us.sanctionedLoadKw ? us.sanctionedLoadKw + ' kW' : '—'}</b></span><span>Highest max demand <b>${us.maxDemandKw ? us.maxDemandKw.toFixed(2) + ' kW' : '—'}</b></span></div>` : ''}</div>`;
     } else {
       h += `<div class="card u-typical"><div><small class="u-lab">Your typical 2-month bill</small><strong>${inr(s.amount)}</strong><span class="fine">≈ ${num(u.nowUnitsYear / 6)} units every 2 months</span></div>`
@@ -388,7 +396,7 @@
     switch (f.code) {
       case 'THREE_PHASE_NEEDED': return ['warn', 'You’ll need to upgrade to three-phase', 'This system’s inverter is three-phase and your connection is single-phase. We’ll cover the upgrade at your site visit.'];
       case 'SANCTIONED_LOAD_UP': return ['warn', `Your sanctioned load needs to go up to about ${f.kw} kW`, `It’s ${f.currentKw} kW today. Your highest demand plus the home charger comes to ${f.peakKw.toFixed(2)} kW.`];
-      case 'SANCTIONED_LOAD_CHECK': return ['info', 'Check your sanctioned load for the home charger', `A ${f.chargerKw} kW charger adds to your peak demand. ${s.mode === 'bills' ? 'Enter your sanctioned load and max demand from your bills to check it.' : 'We’ll check it against your bill at the site visit.'}`];
+      case 'SANCTIONED_LOAD_CHECK': return ['info', 'Check your sanctioned load for the home charger', `A ${f.chargerKw} kW charger adds to your peak demand. ${s.mode === 'bills' ? 'Your bills didn’t show both your sanctioned load and max demand, so we’ll check them at the site visit.' : 'We’ll check it against your bill at the site visit.'}`];
       case 'CAPPED_10KW': return ['warn', `We capped your system at ${C.systemCapKw} kW, so part of your bill remains`, `Covering everything would take about ${kw1(f.kwpNeeded)} kWp. ${maxPanels()} panels keep you within the ${C.systemCapKw} kW limit for the lowest network charge.`];
       case 'ROOF_MAY_NOT_FIT': return ['warn', 'It may not fit the roof size you entered', 'The layout needs more space than you entered, in either direction. A site survey can look at other arrangements.'];
       default: return ['info', '', warnText(f)];
@@ -595,7 +603,7 @@
   function slip() {
     const { r, err } = compute(), cap = maxPanels();
     if (err || !r) {
-      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Enter units from at least one bill to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
+      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Upload your bill PDFs to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
       $('mbar').innerHTML = `<span>Enter your bill to see your system</span>`;
       return null;
     }
@@ -678,6 +686,7 @@
         Object.assign(uiOf(k), { cat: null, edit: false }); render(); return;
       }
       if (b.dataset.kmset) { const t = b.dataset.kmset; s.ev[t].km = +b.dataset.v; syncKm(t); showErr(''); live(); return; }
+      if (b.dataset.rmfile) { pdfFiles = pdfFiles.filter(f => f.id !== +b.dataset.rmfile); applyFiles(); showErr(''); render(); return; }
       if (b.dataset.ind) { s.induction = +b.dataset.ind; render(); return; }
       if (b.dataset.appstep !== undefined) { s.appStep = +b.dataset.appstep; anim = { kind: 'screen' }; render(); return; }
       if (b.dataset.ac !== undefined) { const i = +b.dataset.ac; s.ac[i] = Math.max(0, Math.min(10, s.ac[i] + +b.dataset.d)); render(); return; }
@@ -690,8 +699,7 @@
       }
       else if (a === 'back') { if (s.step === 3 && s.appStep > 0) appStep(-1); else { s.step--; if (s.step === 3) s.appStep = 2; render(true); } }
       else if (a === 'usebills') { s.mode = 'bills'; s.step = 0; render(true); }
-      else if (a === 'sample') { s.bills = SAMPLE.bills.map(([u, d]) => ({ units: String(u), amount: '', demand: String(d) })); s.conn = { sanctioned: String(SAMPLE.sanctioned), phase: SAMPLE.phase, rts: false }; s.sample = true; s.pdfNote = null; render(); }
-      else if (a === 'clearbills') { s.bills = fresh().bills; s.conn = fresh().conn; s.sample = false; s.pdfNote = null; pdfText = ''; render(); }
+      else if (a === 'clearpdfs') { pdfFiles = []; applyFiles(); showErr(''); render(); }
       else if (a === 'visit') openLead();
       else if (a === 'print') window.print();
       else if (a === 'copy') {
@@ -714,12 +722,7 @@
       const d = x.value.replace(/\D/g, '').slice(0, 11);
       s.service = [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8, 11)].filter(Boolean).join('-');
       if (x.value !== s.service) x.value = s.service;
-    } else if (x.dataset.bill !== undefined) {
-      s.bills[+x.dataset.bill][x.dataset.k] = x.value;
-      if (s.sample) s.sample = false;
-      if (x.dataset.k === 'units') { const amt = x.closest('tr').querySelector('[data-k=amount]'); amt.placeholder = x.value !== '' && +x.value >= 0 ? num(E.bill(+x.value, C)) : ''; }
-    } else if (x.id === 'sanctioned') s.conn.sanctioned = x.value;
-    else if (x.dataset.km || x.dataset.kmr) {
+    } else if (x.dataset.km || x.dataset.kmr) {
       const t = x.dataset.km || x.dataset.kmr, ok = (s.ev[t].km = x.value === '' ? NaN : +x.value) >= C.ev.minKm && s.ev[t].km <= C.ev.maxKm;
       showErr(ok ? '' : `Daily driving must be between ${C.ev.minKm} and ${C.ev.maxKm} km.`);
       syncKm(t);
@@ -731,9 +734,7 @@
 
   document.addEventListener('change', e => {
     const x = e.target;
-    if (x.id === 'cphase') { s.conn.phase = x.value; live(); }
-    else if (x.id === 'rts') { s.conn.rts = x.checked; live(); }
-    else if (x.id === 'district') { s.district = x.value; live(); }
+    if (x.id === 'district') { s.district = x.value; live(); }
     else if (x.id === 'roofUnit') { const f = x.value === 'm' ? 0.3048 : 1 / 0.3048; ['length', 'width'].forEach(k => { if (s.roof[k]) s.roof[k] = +(s.roof[k] * f).toFixed(2); }); s.roof.unit = x.value; render(); }
     else if (x.id === 'pdf') { readBillPdfs(x.files); x.value = ''; }
   });
@@ -741,55 +742,83 @@
   ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } }));
   ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.remove('over'); if (t === 'drop') readBillPdfs(e.dataTransfer.files); } }));
 
-  /* ---------- bill PDFs, read in the browser ---------- */
-  let pdfText = ''; // what we read, shown on request so a customer (or our team) can see why a figure was missed
+  /* ---------- bill PDFs, read in the browser ----------
+     The customer uploads bill PDFs (all at once or a few at a time); every figure on step 1 comes from them:
+     units, amount, max demand, sanctioned load, phase, Solar RTS, name and service number. Nothing is typed in. */
+  let pdfFiles = [], fileSeq = 0;            // this visit's files: { id, name, text, parsed | null, problem }
+  let billWho = { name: '', service: '' };   // the name and service number the bills last gave us
   const month = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
-  function pdfNoteHtml() {
-    const n = s.pdfNote; if (!n) return '';
-    let h = '';
-    if (n.bills) {
-      const span = n.first && n.last ? ` (${month(n.first)} to ${month(n.last)})` : '';
-      h += `<div class="notice"><b>Read ${n.bills} ${n.bills === 1 ? 'bill' : 'bills'} from ${n.files} ${n.files === 1 ? 'PDF' : 'PDFs'}${span}.</b> Check each figure below against your bills before you continue.${n.missing.length ? ` We couldn’t find ${n.missing.join(', ')}: type ${n.missing.length === 1 ? 'it' : 'them'} in if your bill shows ${n.missing.length === 1 ? 'it' : 'them'}.` : ''}</div>`;
-    }
-    n.problems.forEach(p => { h += `<div class="notice warn">${esc(p)}</div>`; });
-    if (pdfText) h += `<details class="pdftext"><summary>Show the text we read</summary><pre>${esc(pdfText.slice(0, 20000))}</pre></details>`;
-    return h;
+  const FILE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>';
+  const DOC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  // Service numbers on the files read so far. More than one means bills from different connections were mixed.
+  const billServices = () => [...new Set(pdfFiles.filter(f => f.parsed && f.parsed.serviceNo).map(f => f.parsed.serviceNo))];
+
+  // All files read so far → the bills, connection, name and service number used for the plan.
+  function applyFiles() {
+    const m = window.NexpodBillParse.merge(pdfFiles.filter(f => f.parsed).map(f => f.parsed), 6);
+    s.bills = Array.from({ length: 6 }, (_, i) => { const b = m.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
+    s.conn = { sanctioned: m.sanctionedLoadKw ? String(m.sanctionedLoadKw) : '', phase: m.phase || '', rts: !!m.solarRts };
+    // The bill's name and service number win. If the bills have none, keep what the customer typed but drop an old bill's.
+    s.name = m.name || (s.name === billWho.name ? '' : s.name);
+    s.service = m.serviceNo || (s.service === billWho.service ? '' : s.service);
+    billWho = { name: m.name || '', service: m.serviceNo || '' };
   }
+
+  function fileList() {
+    if (!pdfFiles.length) return '';
+    return `<ul class="pf-list">${pdfFiles.map(f => {
+      const p = f.parsed, n = p ? p.bills.length : 0, dates = p ? p.bills.map(b => b.date).filter(Boolean).sort() : [];
+      const span = dates.length ? ` · ${month(dates[0])}${dates.length > 1 && dates[dates.length - 1] !== dates[0] ? ` to ${month(dates[dates.length - 1])}` : ''}` : '';
+      const sub = f.problem ? esc(f.problem) : `${plural(n, 'bill', 'bills')}${span}${p.serviceNo ? ` · Service no. ${esc(p.serviceNo)}` : ''}`;
+      return `<li class="${f.problem ? 'bad' : ''}"><span class="pf-ic">${DOC_IC}</span><span class="pf-txt"><b>${esc(f.name)}</b><small>${sub}</small></span><button type="button" class="pf-x" data-rmfile="${f.id}" aria-label="Remove ${esc(f.name)}">×</button></li>`;
+    }).join('')}</ul>`;
+  }
+
+  // Read-only summary of what the bills gave us. To change a figure, the customer removes or replaces a file.
+  function readCard() {
+    const rows = s.bills.map((b, i) => ({ b, i })).filter(x => x.b.units !== '');
+    if (!rows.length) return '';
+    const svc = billServices(), none = '<span class="rd-none">Not on the bill</span>';
+    const item = (k, v) => `<div><dt>${k}</dt><dd>${v ? `<b>${esc(v)}</b>` : none}</dd></div>`;
+    const amt = b => b.amount !== '' ? inr(+b.amount) : `${inr(E.bill(+b.units, C))}*`;
+    const missing = [];
+    if (rows.every(x => x.b.demand === '')) missing.push('max demand');
+    if (!s.conn.sanctioned) missing.push('sanctioned load');
+    if (!s.conn.phase) missing.push('phase');
+    let h = `<div class="card"><div class="card-head"><h3>What we read from your bills</h3><button type="button" class="linkbtn" data-act="clearpdfs">Remove all</button></div>`;
+    h += `<dl class="rd-who">${item('Name', s.name)}${item(svc.length > 1 ? 'Service numbers' : 'Service number', svc.length > 1 ? svc.join(', ') : s.service)}${item('Sanctioned load', s.conn.sanctioned && `${s.conn.sanctioned} kW`)}${item('Phase', s.conn.phase && (s.conn.phase === 'three' ? '3 phase' : 'Single phase'))}${item('Solar RTS', s.conn.rts ? 'Yes' : 'No')}</dl>`;
+    if (svc.length > 1) h += `<div class="notice warn"><b>These bills are from ${svc.length} different service numbers.</b> Remove the ones that aren’t for this home, so we size solar for one connection.</div>`;
+    h += `<div class="scroll"><table class="bills"><thead><tr><th>Bill</th><th class="n">Units</th><th class="n">Amount</th><th class="n">Max demand</th></tr></thead><tbody>${rows.map((x, k) => `<tr><td>${x.b.date ? month(x.b.date) : `Bill ${k + 1}`}${rows.length > 1 && k === 0 ? ' <span class="rd-tag">oldest</span>' : rows.length > 1 && k === rows.length - 1 ? ' <span class="rd-tag">latest</span>' : ''}</td><td class="n">${num(+x.b.units)}</td><td class="n">${amt(x.b)}</td><td class="n">${x.b.demand !== '' ? `${(+x.b.demand).toFixed(2)} kW` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    const notes = [];
+    if (rows.some(x => x.b.amount === '')) notes.push('* Not found on the bill, so worked out from the TNEB tariff.');
+    if (missing.length) notes.push(`We couldn’t find ${missing.join(', ')} on your bills. That’s fine: we check ${missing.length === 1 ? 'it' : 'them'} at the site visit.`);
+    if (rows.length < 6) notes.push(`${plural(rows.length, 'bill', 'bills')} so far. Add the rest of your last 6 for a more accurate size.`);
+    notes.push('Check these against your bills. If one looks wrong, remove that file and upload a clearer copy.');
+    h += notes.map(t => `<p class="fine rd-note">${t}</p>`).join('');
+    const text = pdfFiles.filter(f => f.text && f.text.trim()).map(f => `— ${f.name} —\n${f.text}`).join('\n\n');
+    if (text) h += `<details class="pdftext"><summary>Show the text we read</summary><pre>${esc(text.slice(0, 20000))}</pre></details>`;
+    return h + '</div>';
+  }
+
   function readBillPdfs(fileList) {
     const st = $('pdfstatus');
-    const files = Array.from(fileList || []).filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-    if (!files.length) { st.innerHTML = '<div class="notice warn">Choose PDF files. For photos of a bill, type the figures in below.</div>'; return; }
-    if (files.length > 12) { st.innerHTML = '<div class="notice warn">Choose up to 12 PDFs at a time.</div>'; return; }
-    st.innerHTML = `<div class="notice">Reading ${files.length} ${files.length === 1 ? 'PDF' : 'PDFs'}…</div>`;
+    const all = Array.from(fileList || []), files = all.filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    if (!files.length) { st.innerHTML = '<div class="notice warn">Choose PDF files. Photos of a bill can’t be read: download the bill PDF from the TNPDCL website or app.</div>'; return; }
+    if (pdfFiles.length + files.length > 12) { st.innerHTML = '<div class="notice warn">Up to 12 PDFs in all. Remove some before adding more.</div>'; return; }
+    st.innerHTML = `<div class="notice">Reading ${plural(files.length, 'PDF', 'PDFs')}…</div>`;
     const P = window.NexpodBillParse;
-    Promise.all(files.map(f => window.NexpodBillReader.read(f, SET).then(res => ({ f, res, parsed: P.parseRows(res.rows) }), err => ({ f, err }))))
+    Promise.all(files.map(f => window.NexpodBillReader.read(f, SET).then(res => ({ name: f.name, text: res.text, parsed: P.parseRows(res.rows) }), err => ({ name: f.name, text: '', parsed: null, problem: err.message }))))
       .then(list => {
-        const problems = [], parsed = [];
         list.forEach(x => {
-          if (x.err) problems.push(x.err.message);
-          else if (x.parsed.textLength < 20) problems.push(`${x.f.name} looks like a scanned picture, so there’s no text to read. Type the figures in below.`);
-          else { parsed.push(x.parsed); if (!x.parsed.bills.length) problems.push(`We couldn’t find Consumption or Bill Amount in ${x.f.name}. Type the figures in below.`); }
+          if (x.parsed && x.parsed.textLength < 20) { x.parsed = null; x.problem = 'This looks like a scanned picture, so there’s no text to read. Download the bill PDF from TNPDCL instead.'; }
+          else if (x.parsed && !x.parsed.bills.length) { x.parsed = null; x.problem = 'We couldn’t find Consumption or Bill Amount in this file.'; }
+          pdfFiles.push(Object.assign({ id: ++fileSeq }, x));
         });
-        pdfText = list.filter(x => x.res && x.res.text.trim()).map(x => `— ${x.f.name} —\n${x.res.text}`).join('\n\n');
-        const m = P.merge(parsed, 6);
-        if (m.bills.length) {
-          s.bills = Array.from({ length: 6 }, (_, i) => { const b = m.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
-          s.sample = false;
-        }
-        if (m.sanctionedLoadKw) s.conn.sanctioned = String(m.sanctionedLoadKw);
-        if (m.phase) s.conn.phase = m.phase;
-        if (m.solarRts !== null) s.conn.rts = m.solarRts;
-        if (m.serviceNo && !s.service) s.service = m.serviceNo;
-        if (m.name && !s.name.trim()) s.name = m.name;
-        const missing = [];
-        if (m.bills.length) {
-          if (m.bills.some(b => b.amount === null)) missing.push('some bill amounts');
-          if (m.bills.every(b => b.maxDemandKw === null)) missing.push('max demand');
-          if (!m.sanctionedLoadKw) missing.push('sanctioned load');
-          if (!m.phase) missing.push('phase');
-        }
-        s.pdfNote = { files: files.length, bills: m.bills.length, first: m.bills.length ? m.bills[0].date : null, last: m.bills.length ? m.bills[m.bills.length - 1].date : null, missing, problems };
+        applyFiles();
         render();
+        if (all.length > files.length) $('pdfstatus').innerHTML = `<div class="notice warn">${all.length - files.length === 1 ? '1 file wasn’t a PDF and was' : `${all.length - files.length} files weren’t PDFs and were`} skipped.</div>`;
       });
   }
 
@@ -823,7 +852,7 @@
     }
   };
 
-  $('restart').onclick = () => { s = fresh(); pdfText = ''; render(true); };
+  $('restart').onclick = () => { s = fresh(); pdfFiles = []; billWho = { name: '', service: '' }; render(true); };
 
   // "Save as PDF" names the file after the page title: make it the customer's plan while printing the report.
   const pageTitle = document.title;

@@ -134,7 +134,6 @@ table{width:100%;border-collapse:collapse;font-size:14.5px}
 th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--gray-500)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bills td input{margin:0;min-height:42px;padding:8px 10px}
 .bills td:first-child{white-space:nowrap;font-weight:600}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:16px;margin:18px 0}
 .metrics div{border-top:3px solid var(--accent);padding-top:12px}
@@ -278,6 +277,27 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 .pdftext summary{font-size:11px}
 .pdftext pre{max-height:260px;overflow:auto;margin:10px 0 0;padding:12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--line);
   font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--gray-100);white-space:pre-wrap}
+/* Uploaded bill files and what we read from them (step 1, "I have my bills") */
+.pf-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.pf-list li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--field);border:1px solid var(--line-strong)}
+.pf-list li.bad{background:var(--warn-bg);border-color:var(--warn-line)}
+.pf-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--accent-12);color:var(--accent-text)}
+.pf-list li.bad .pf-ic{background:rgba(241,210,155,.5);color:var(--warn-ink)}
+.pf-ic svg{width:20px;height:20px}
+.pf-txt{flex:1;display:grid;gap:2px}
+.pf-txt b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-txt small{font-size:13px;color:var(--gray-300)}
+.pf-list li.bad .pf-txt small{color:var(--warn-ink)}
+.pf-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid transparent;background:none;font-size:22px;line-height:1;color:var(--gray-300)}
+.pf-x:hover{border-color:var(--line-strong);color:var(--ink);background:var(--glass)}
+.rd-who{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:14px 0 6px}
+.rd-who div{padding:10px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.rd-who dt{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--gray-500)}
+.rd-who dd{margin:3px 0 0;font-size:15.5px;overflow-wrap:anywhere}
+.rd-none{font-size:14px;color:var(--gray-500)}
+.rd-tag{margin-left:6px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--gray-500)}
+.rd-note{margin:8px 0 0}
+.rd-note:first-of-type{margin-top:14px}
 .opt-l{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--gray-500)}
 .linkbtn.inline{min-height:0;padding:0;font-size:inherit;color:var(--accent-text)}
 

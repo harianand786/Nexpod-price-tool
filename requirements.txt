@@ -1,0 +1,33 @@
+# Nexpod Solar Calculator: requirements
+#
+# This is a Node.js project, not a Python one. Do not run "pip install -r"
+# on this file. The packages below are installed by npm from package.json
+# and package-lock.json; this file only lists what you need.
+
+# ---- Software to install first ----
+Node.js >= 22.13.0          # needed by pdfjs-dist; tested on Node 24.12.0
+npm >= 10                   # comes with Node.js; tested on npm 11.6.2
+git                         # to clone the repository
+
+# Optional: XAMPP (Apache), to serve src/ at
+# http://localhost/NexPod/Nexpod-price-tool/src/ instead of using "npm run dev".
+
+
+
+
+
+
+# ---- npm packages (installed by "npm install") ----
+pdfjs-dist == 6.5.438       # reads bill PDFs in the browser (Apache-2.0)
+gsap == 3.15.1              # animates the vehicle and appliance pickers (GSAP standard licence)
+# @napi-rs/canvas 1.2.1 is an optional dependency of pdfjs-dist and is
+# installed automatically; the calculator does not use it directly.
+
+# Everything else comes with Node.js: node:fs, node:http, node:path,
+# node:url and node:test (used by "npm test").
+
+# ---- Setup ----
+# npm install      # installs the packages above and copies pdf.js and GSAP into src/vendor/
+# npm run dev      # local server at http://localhost:5173
+# npm test         # runs the tests
+# npm run build    # writes dist/nexpod-solar-calculator.html

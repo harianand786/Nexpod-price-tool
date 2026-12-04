@@ -2,7 +2,7 @@
 
 A six-step rooftop solar pricing tool for Tamil Nadu homes (LA1A, on-grid, no battery). It is built from the *TN Solar Calculator — Build Spec* (2 Dec 2026) and the earlier prototype, and styled after nexpodenergy.com (logo, Inter, lime accent) in a light cream theme (white input fields).
 
-The customer can give their name and TNEB service number (both optional, and filled in from a bill PDF), then their bills or bill amount, any planned EV or appliances, and their phase and roof size. They get back the system size, panels, inverter, price, subsidy, net cost, bill after solar, yearly saving, payback, roof area and layout, plus any warning flags. "Print or save PDF" produces a 2–3 page A4 savings report laid out like Nexpod's own customer plans. Each section is its own full-width card, kept roomy so it reads easily, and no card is split across a page. It has the logo, then the name, service number and date top right, and a green banner with the yearly saving and payback. Numbered sections follow: electricity use now (with bill bars when bills were entered), what they're adding (EV, charger and charge time, appliances), total units, the solar plant, the price and subsidy, the EB bill every 2 months, and money back with a 10-year chart. Sections with nothing to show are left out and the rest renumbered.
+The customer either uploads their bill PDFs (which give the units, amounts, max demand, sanctioned load, phase, name and service number) or types their usual bill amount and, optionally, their name and service number. Then they add any planned EV or appliances, and their phase and roof size. They get back the system size, panels, inverter, price, subsidy, net cost, bill after solar, yearly saving, payback, roof area and layout, plus any warning flags. "Print or save PDF" produces a 2–3 page A4 savings report laid out like Nexpod's own customer plans. Each section is its own full-width card, kept roomy so it reads easily, and no card is split across a page. It has the logo, then the name, service number and date top right, and a green banner with the yearly saving and payback. Numbered sections follow: electricity use now (with bill bars when bills were entered), what they're adding (EV, charger and charge time, appliances), total units, the solar plant, the price and subsidy, the EB bill every 2 months, and money back with a 10-year chart. Sections with nothing to show are left out and the rest renumbered.
 
 ## Files
 
@@ -63,9 +63,12 @@ The photos shipped now come from Wikimedia Commons (CC0, CC BY and CC BY-SA). Th
 
 ## Reading bill PDFs
 
-- The **Choose bill PDFs** button (or drag and drop) on step 1 takes up to 6 bill PDFs, or one bill-history PDF. It fills the bill table, sanctioned load, phase and Solar RTS, and the name and service number if those are still empty. The customer is told to check every figure, and can open "Show the text we read".
+- With **I have my bills**, uploading is the only way in: there is no table to type into. **Browse bill PDFs** (or drag and drop) takes several PDFs at once, and **Add more bills** adds to them, up to 12 files. Each file is listed with what was found in it (bills, months, service number) and can be removed with ×.
+- Everything on step 1 comes from the files: units, amount and max demand per bill, sanctioned load, phase, Solar RTS, the name and the service number. A bill's name and service number replace anything typed earlier. "What we read from your bills" shows it all read-only, with "Show the text we read" below. To fix a figure, the customer removes that file and uploads a clearer one. A missing amount is worked out from the tariff (marked *). A missing max demand, sanctioned load or phase is listed and checked at the site visit.
+- Bills from more than one service number are flagged, and the customer can't continue until they remove the ones that aren't for this home.
+- The files themselves are kept only while the page is open. After a refresh the bills already read are still used, but the file list is empty.
 - It understands three layouts: `Label : value` lines, a value in the cell under its label, and a history table (one row per bill, matched to the header by column position; Total rows are skipped). Bills are sorted by date, oldest first, and the latest 6 kept.
-- Scanned bills (a picture inside the PDF) have no text, so the customer is asked to type the figures. Password-protected PDFs get their own message.
+- Scanned bills (a picture inside the PDF) have no text. The file is marked, and the customer is asked to download the bill PDF from TNPDCL or use **I know my bill amount**. Password-protected PDFs get their own message.
 - **The test layouts are made up.** When you get real bills, paste their "Show the text we read" output into a new case in `tests/billparse.test.js`, and add any new label spellings to the `L` table in `billparse.js`.
 
 ## Privacy
@@ -78,9 +81,8 @@ The photos shipped now come from Wikimedia Commons (CC0, CC BY and CC BY-SA). Th
 - **The report uses today's EB rates, flat.** Nexpod's own plans assume rates rise (about 3.4% a year), which shortens payback. Adding that would need a rate-rise figure in config.
 - **Not on the report yet:** free maintenance and the micro-inverter add-on, because neither is in config. CO₂, trees, 25-year saving and ROI were dropped for a cleaner page. The engine still works them out (`r.lifetime`, `r.money.roiPercent`), from assumptions that are *not in the spec*: 25-year lifetime, 0.5% a year panel ageing, 0.72 kg CO₂ per unit, 21.77 kg CO₂ a tree a year (`config.lifetime`, `config.impact`).
 - **Typical EV battery sizes** (`config.ev.car[].typicalBatteryKwh` = 20 / 40 / 58 kWh) are *not in the spec*. They let the car card show a full-charge time. Confirm or remove them.
-- **Name and service number are both optional.** Reading a bill PDF fills them in. A customer can also type them, or leave them blank: the report then shows only the date.
+- **Name and service number are both optional.** With bills, they come from the bill PDFs only. With a bill amount, the customer can type them, or leave them blank: the report then shows only the date.
 - **₹0 bill amount** is rejected, and the customer is asked to enter bills instead. A free bill can mean anything up to 200 units.
-- **Sample bills** in the UI are illustrative values, not a real customer's bills.
 - **Roof fit:** the spec's sample API response says a 12.47 × 4.44 m layout fits a 10 × 6 m roof. It doesn't, so the engine returns `fits: false`. The test documents this.
 - **District:** only Coimbatore yield is loaded, so every customer gets Coimbatore figures. Add other districts to `config.districts` and they appear in the dropdown automatically.
 - The spec's open questions are unchanged and each sits in config: network-charge basis, the 10 kW cap basis, net-metering carry-forward, the DCR break-point at 4–5 kW, 4.8 kWp phase pricing, subsidy pro-rata and inverter stock.

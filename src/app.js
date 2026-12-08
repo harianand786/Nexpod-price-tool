@@ -1,7 +1,13 @@
 /* Nexpod Solar Calculator — UI. All sums come from engine.js; this file only collects inputs and renders. */
-{
+(async () => {
   const C = window.NEXPOD_CONFIG, E = window.NexpodEngine, SET = window.NEXPOD_SETTINGS || {};
   const API = window.NexpodApi.create(SET.apiBaseUrl);
+  // Every number a calculation uses (tariff, EV/appliance energy, panel/inverter
+  // sizing, pricing) comes from the backend's live, admin-CMS-edited reference
+  // data — C starts as config.js's static copy, then this overwrites it in place
+  // before anything below reads C. If there's no backend (or it's unreachable),
+  // this silently keeps config.js's values, same as before a backend existed.
+  if (API.enabled) { try { window.NexpodApi.mergeLiveConfig(C, await API.catalog()); } catch (e) { /* offline/misconfigured: keep local config.js */ } }
   const $ = id => document.getElementById(id);
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -14,7 +20,7 @@
   const maxPanels = () => Math.floor(C.systemCapKw / (C.defaultPanelW / 1000) + 1e-9);
 
   const fresh = () => ({
-    v: 1, step: 0, furthest: 0, mode: 'amount', amount: 4000, name: '', service: '',
+    v: 1, step: 0, furthest: 0, mode: 'amount', amount: 4000, units: 500, name: '', service: '',
     bills: Array.from({ length: 6 }, () => ({ units: '', amount: '', demand: '' })),
     conn: { sanctioned: '', phase: '', rts: false },
     ev: { bike: { on: false, size: 1, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 1, model: -1, distance: 0, km: C.distance.car[0] } },
@@ -47,6 +53,7 @@
       if (s.amount === 0) throw Object.assign(new Error('A ₹0 bill can mean anything up to 200 units, so it can’t size a system. Choose “I have my bills” and enter your units.'), { code: 'AMOUNT_ZERO' });
       return E.usageFromAmount(s.amount, C);
     }
+    if (s.mode === 'units') return E.usageFromUnits(s.units, C);
     const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand) }));
     return E.usageFromBills(bills, { sanctionedLoadKw: numOrNull(s.conn.sanctioned), phase: s.conn.phase || null, solarRts: s.conn.rts }, C);
   }
@@ -65,10 +72,11 @@
   /* ---------- validation per step ---------- */
   function validate(step) {
     if (step === 0) {
-      if (s.mode === 'amount') {
-        // Typed only in this mode; with bills, the service number comes from the backend as printed on the bill.
-        if (s.service && !/^\d{2}-\d{3}-\d{3}-\d{3}$/.test(s.service)) throw new Error('Service numbers look like 01-234-567-890. Check it, or leave it blank.');
-        if (!isFinite(s.amount) || s.amount === null) throw new Error('Enter your usual 2-month bill in rupees.');
+      if (s.mode === 'amount' || s.mode === 'units') {
+        // Typed only in these modes; with bills, the service number comes from the backend as printed on the bill.
+        if (s.service && !/^\d{2}-\d{3}-\d{3}-\d{2,3}$/.test(s.service)) throw new Error('Service numbers look like 01-234-567-89 or 01-234-567-890. Check it, or leave it blank.');
+        if (s.mode === 'amount') { if (!isFinite(s.amount) || s.amount === null) throw new Error('Enter your usual 2-month bill in rupees.'); }
+        else if (!(s.units >= 0 && s.units <= 50000)) throw new Error('Enter your units per bill, between 0 and 50,000.');
         usage();
       } else {
         if (up.busy) throw new Error('Your bills are still uploading. Wait a moment.');
@@ -109,16 +117,27 @@
       return { ok: true, html: `≈ <b>${num(u)} units</b> per bill · <b>${num(u * 6)}</b> units a year` };
     } catch (e) { return { ok: false, html: esc(e.message) }; }
   }
+  function unitsInfo() {
+    try {
+      const us = E.usageFromUnits(s.units, C);
+      return { ok: true, html: `≈ <b>${inr(us.costYear / 6)}</b> per bill · <b>${num(us.unitsYear)}</b> units a year` };
+    } catch (e) { return { ok: false, html: esc(e.message) }; }
+  }
 
   /* ---------- screens ---------- */
   function screen0() {
     let h = head('Step 1 of 6', 'Size solar for your home in about 3 minutes', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
-    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: upload your last 6 bills</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button></div>`;
-    if (s.mode === 'amount') {
+    h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>I have my bills</b><small>Most accurate: upload your last 6 bills</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button><button type="button" class="choice" data-mode="units" ${pressed(s.mode, 'units')}><b>I know my units</b><small>Quick estimate from the units on your bill</small></button></div>`;
+    if (s.mode === 'amount' || s.mode === 'units') {
       // With bills, name and service number come from the uploaded bills; without them the customer can type them.
       h += `<div class="card"><h3>Your details <span class="opt-l">(optional)</span></h3><p class="fine">They go on your solar plan. If you upload your bills instead, we take them from the bill. We only keep them on this page, not on your device.</p><div class="two"><label class="f" for="cname">Your name <span class="opt-l">(optional)</span><input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}"></label><label class="f" for="service">TNEB service number <span class="opt-l">(optional)</span><input type="text" id="service" inputmode="numeric" maxlength="14" placeholder="NN-NNN-NNN-NNN" value="${esc(s.service)}" autocomplete="off"></label></div><p class="fine" style="margin-top:8px">Your service number is printed near the top of your bill.</p></div>`;
-      const ai = amountInfo();
-      h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Upload them instead</button> for a more accurate plan.</p></div>`;
+      if (s.mode === 'amount') {
+        const ai = amountInfo();
+        h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Upload them instead</button> for a more accurate plan.</p></div>`;
+      } else {
+        const ui = unitsInfo();
+        h += `<div class="card"><h3>How many units does your bill show?</h3><label class="f" for="units">Units every 2 months</label><div class="money-in"><span>#</span><input type="number" id="units" min="0" max="50000" step="1" inputmode="numeric" value="${isFinite(s.units) && s.units !== null ? s.units : ''}" aria-describedby="unitsinfo"></div><input type="range" id="unitsr" min="0" max="2000" step="10" value="${Math.min(2000, Math.max(0, s.units || 0))}" aria-label="Units slider"><div class="row fine"><span>0</span><span>2,000</span></div><p id="unitsinfo" class="${ui.ok ? '' : 'err'}" style="margin-top:10px">${ui.html}</p><p class="fine">"Consumption" or "Units Consumed" on your bill, for the 2-month period.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Upload them instead</button> for a more accurate plan.</p></div>`;
+      }
     } else {
       h += billCard() + readCard();
     }
@@ -156,6 +175,9 @@
         + `<div class="u-labels">${rows.map(x => `<span>${esc(label(x))}<em>${amt(x)}</em></span>`).join('')}</div>`
         + `${rows.some(x => x.b.amount === '') ? '<p class="fine" style="margin:12px 0 0">* Worked out from the tariff.</p>' : ''}`
         + `${us.sanctionedLoadKw || us.maxDemandKw ? `<div class="u-conn"><span>Sanctioned load <b>${us.sanctionedLoadKw ? us.sanctionedLoadKw + ' kW' : '—'}</b></span><span>Highest max demand <b>${us.maxDemandKw ? us.maxDemandKw.toFixed(2) + ' kW' : '—'}</b></span></div>` : ''}</div>`;
+    } else if (s.mode === 'units') {
+      h += `<div class="card u-typical"><div><small class="u-lab">Your typical 2-month units</small><strong>${num(s.units)} units</strong><span class="fine">≈ ${inr(u.nowCostYear / 6)} every 2 months</span></div>`
+        + `<div class="u-cta"><p class="fine">Real bills catch seasonal swings and your max demand, so your plan gets sharper with them.</p><button type="button" class="btn plain" data-act="usebills">Use my bills instead</button></div></div>`;
     } else {
       h += `<div class="card u-typical"><div><small class="u-lab">Your typical 2-month bill</small><strong>${inr(s.amount)}</strong><span class="fine">≈ ${num(u.nowUnitsYear / 6)} units every 2 months</span></div>`
         + `<div class="u-cta"><p class="fine">Real bills catch seasonal swings and your max demand, so your plan gets sharper with them.</p><button type="button" class="btn plain" data-act="usebills">Use my bills instead</button></div></div>`;
@@ -367,7 +389,7 @@
     h += `<div class="cta"><div><h2>Ready to see it on your roof?</h2><p>Book a free site visit. We confirm the system and price, then handle the paperwork.</p>${phone}</div><button type="button" class="btn go" data-act="visit">Get a site visit</button></div>`;
     h += `<div class="actions" style="margin-top:0"><button type="button" class="btn plain" data-act="back">Edit details</button><button type="button" class="btn plain" data-act="copy">Copy plan</button><button type="button" class="btn plain" data-act="print">Print or save PDF</button><span class="fine" id="copystatus" role="status"></span></div>`;
     h += `<details><summary>How we worked this out</summary><ul>
-      <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
+      <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : s.mode === 'units' ? 'the units you entered, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
       <li>Size: units a year ÷ ${num(C.sizingYield)} units per kW, rounded up to whole ${C.defaultPanelW} W panels, capped at ${maxPanels()} panels to stay within the ${C.systemCapKw} kW limit for the lowest network charge.</li>
       <li>Savings: ${num(C.districts[r.district].yield)} units per kW a year (${esc(r.district)}, PVGIS). Bill after solar = tariff on the units solar doesn’t cover + ₹${C.pricing.networkRateUpTo10Kw.toFixed(2)} network charge per unit generated.</li>
       <li>Price: ${inr(C.pricing.dcrPricePerKw)} per kW for DCR systems up to ${C.pricing.dcrMaxKw} kW, ${inr(C.pricing.nonDcrPricePerKw)} per kW above. Subsidy: ${inr(C.pricing.subsidyFirstKwRate)} per kW for the first 2 kW and ${inr(C.pricing.subsidyThirdKwRate)} for the third, DCR only.</li>
@@ -509,7 +531,7 @@
     const warnBills = r.flags.filter(f => ['FEWER_THAN_6_BILLS', 'READING_GAP', 'EXISTING_SOLAR'].includes(f.code)).map(f => note(warnText(f), true)).join('');
     h += `<section class="rb-card${bars ? ' rb-split' : ''}"><div>${S('Your electricity use now')}<div class="rb-big">${num(u.nowUnitsYear)}<small>units per year</small></div>`
       + `<div class="rb-kv"><p><span>EB bill every 2 months</span><b>${inr(billNow)}</b></p><p><span>EB bill per year</span><b>${inr(u.nowCostYear)}</b></p></div>`
-      + `${s.mode === 'bills' ? '' : `<p class="rb-sub">From your usual EB bill of ${inr(s.amount)}.</p>`}</div>${bars}${warnBills}</section>`;
+      + `${s.mode === 'bills' ? '' : s.mode === 'units' ? `<p class="rb-sub">From your usual ${num(s.units)} units every 2 months.</p>` : `<p class="rb-sub">From your usual EB bill of ${inr(s.amount)}.</p>`}</div>${bars}${warnBills}</section>`;
 
     // What they're adding, and the total
     const add = additions(r, S);
@@ -610,7 +632,7 @@
   function slip() {
     const { r, err } = compute();
     if (err || !r) {
-      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Upload your bills to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
+      $('slip').innerHTML = `<div class="empty"><p class="lab">Your estimate</p><h2>Let’s start with your bill</h2><p style="color:var(--slip-muted);margin-top:10px">${s.mode === 'bills' ? 'Upload your bills to see a system size.' : s.mode === 'units' ? 'Enter your units to see a system size.' : 'Enter a bill amount to see a system size.'}</p></div>`;
       $('mbar').innerHTML = `<span>Enter your bill to see your system</span>`;
       return null;
     }
@@ -708,8 +730,8 @@
       else if (a === 'usebills') { s.mode = 'bills'; s.step = 0; render(true); }
       else if (a === 'clearbills') { clearBills(); showErr(''); render(); }
       else if (a === 'upload') { showErr(''); uploadBills(); }
-      else if (a === 'visit') openLead();
-      else if (a === 'print') window.print();
+      else if (a === 'visit') openLead('visit');
+      else if (a === 'print') { if (leadSubmitted || !API.enabled) window.print(); else openLead('print'); }
       else if (a === 'copy') {
         const { r } = compute();
         navigator.clipboard.writeText(summary(r)).then(() => { $('copystatus').textContent = 'Plan copied.'; }, () => { $('copystatus').textContent = 'Copy isn’t available in this browser.'; });
@@ -724,6 +746,11 @@
       if (x.id === 'amountr') $('amount').value = x.value; else if (isFinite(s.amount)) $('amountr').value = Math.min(30000, Math.max(500, s.amount));
       const ai = amountInfo(), el = $('amountinfo'); el.innerHTML = ai.html; el.className = ai.ok ? '' : 'err';
       $('amount').setAttribute('aria-invalid', String(!ai.ok)); showErr('');
+    } else if (x.id === 'units' || x.id === 'unitsr') {
+      s.units = x.value === '' ? NaN : +x.value;
+      if (x.id === 'unitsr') $('units').value = x.value; else if (isFinite(s.units)) $('unitsr').value = Math.min(2000, Math.max(0, s.units));
+      const ui = unitsInfo(), el = $('unitsinfo'); el.innerHTML = ui.html; el.className = ui.ok ? '' : 'err';
+      $('units').setAttribute('aria-invalid', String(!ui.ok)); showErr('');
     } else if (x.id === 'cname') {
       s.name = x.value.replace(/\s+/g, ' ').replace(/^\s/, ''); showErr('');
     } else if (x.id === 'service') {
@@ -756,13 +783,16 @@
      and sends back the figures. Nothing is read in the browser, and nothing on step 1 is typed in. */
   const MAX_FILES = 12, MAX_MB = 10;
   const BILL_EXT = /\.(pdf|jpe?g|png)$/i, BILL_MIME = /^(application\/pdf|image\/(jpeg|png))$/i;
+  // Name+phone are required before the plan can be downloaded or a site visit requested — both
+  // share this one gate, so once either succeeds the other skips straight through.
+  let leadSubmitted = false, leadShareCode = null, afterLeadAction = null;
   let billFiles = [], fileSeq = 0;   // this visit's files: { id, file, status: 'ready' | 'done' | 'bad', note }
   let up = { busy: false, changed: false, error: '', services: [], warnings: [] };
   let billWho = { name: '', service: '' };   // the name and service number the bills last gave us
   const month = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   // 11 digits from the backend → NN-NNN-NNN-NNN, as printed on TNEB bills; anything else is shown as sent.
-  const svcFmt = v => { const d = String(v).replace(/\D/g, ''); return d.length === 11 ? [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8)].join('-') : String(v).trim(); };
+  const svcFmt = v => { const d = String(v).replace(/\D/g, ''); return (d.length === 10 || d.length === 11) ? [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8)].join('-') : String(v).trim(); };
   const mb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
   const FOLDER_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
   const UP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
@@ -899,7 +929,20 @@
   }
 
   /* ---------- lead dialog ---------- */
-  function openLead() {
+  // Share link + WhatsApp-forward, shown once the lead is in: the customer's
+  // own copy of the link to send back to us (or for us to send them).
+  function shareBlock(shareCode) {
+    if (!shareCode) return '';
+    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'plan.html?code=' + encodeURIComponent(shareCode);
+    const wa = SET.whatsappNumber ? `<a href="https://wa.me/${esc(SET.whatsappNumber.replace(/\D/g, ''))}?text=${encodeURIComponent('Here is my Nexpod solar plan: ' + url)}" target="_blank" rel="noopener">Send on WhatsApp</a>` : '';
+    return `<p class="fine" style="margin-top:8px">Your saved plan: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>${wa ? ' · ' + wa : ''}</p>`;
+  }
+  function openLead(action) {
+    afterLeadAction = action || 'visit';
+    $('leadtitle').textContent = afterLeadAction === 'print' ? 'Your name and number, before downloading' : 'Get a site visit';
+    const go = $('leadform').querySelector('.go');
+    go.textContent = afterLeadAction === 'print' ? 'Continue to download' : 'Request my site visit';
+    go.disabled = false;
     $('leadstatus').textContent = ''; $('leaderr').textContent = '';
     if (s.name && !$('lname').value) $('lname').value = s.name;
     if (s.service && !$('lservice').value) $('lservice').value = s.service;
@@ -910,15 +953,20 @@
   $('leadform').onsubmit = e => {
     e.preventDefault();
     const name = $('lname').value.trim(), phone = $('lphone').value.replace(/\D/g, ''), service = $('lservice').value.trim();
-    const err = !name ? 'Please enter your name.' : !/^[6-9]\d{9}$/.test(phone) ? 'Enter a 10-digit Indian mobile number.' : service && !/^\d{2}-\d{3}-\d{3}-\d{3}$/.test(service) ? 'Service numbers look like 01-234-567-890.' : !$('lconsent').checked ? 'Please tick the box so we can contact you.' : '';
+    const err = !name ? 'Please enter your name.' : !/^[6-9]\d{9}$/.test(phone) ? 'Enter a 10-digit Indian mobile number.' : service && !/^\d{2}-\d{3}-\d{3}-\d{2,3}$/.test(service) ? 'Service numbers look like 01-234-567-89 or 01-234-567-890.' : !$('lconsent').checked ? 'Please tick the box so we can contact you.' : '';
     $('leaderr').textContent = err; if (err) return;
     const { r } = compute(); let inp = null; try { inp = inputs(); } catch { /* plan already shown */ }
     const status = $('leadstatus');
     if (API.enabled) {
       status.textContent = 'Sending…';
-      API.lead({ name, phone, serviceNo: service || undefined, inputs: inp, result: r }).then(() => {
-        status.textContent = 'Thank you. Our team will call you to fix a time for the visit.';
+      API.lead({ name, phone, serviceNo: service || undefined, mode: s.mode, inputs: inp, result: r }).then(res => {
+        leadSubmitted = true; leadShareCode = res && res.shareCode;
+        const doneText = afterLeadAction === 'print' ? 'Thank you. Downloading your plan now.' : 'Thank you. Our team will call you to fix a time for the visit.';
+        status.innerHTML = doneText + shareBlock(leadShareCode);
         e.target.querySelector('.go').disabled = true;
+        // Don't close the dialog here — it's the only place the share link is shown,
+        // and closing it before the customer can read/copy it hides the link entirely.
+        if (afterLeadAction === 'print') window.print();
       }).catch(x => { status.textContent = x.message + ' Please try again.'; });
     } else if (SET.whatsappNumber) {
       const text = encodeURIComponent(`Hi Nexpod, I'd like a site visit.\nName: ${name}\nMobile: ${phone}${service ? '\nService no: ' + service : ''}\n\n${summary(r)}`);
@@ -935,4 +983,4 @@
   addEventListener('beforeprint', () => { if (document.body.classList.contains('has-report')) document.title = 'Nexpod Solar Plan' + (s.name.trim() ? ' - ' + s.name.trim() : ''); });
   addEventListener('afterprint', () => { document.title = pageTitle; });
   render();
-}
+})();

@@ -70,6 +70,16 @@
     return { source: 'amount', units2m: u, unitsYear: u * 6, costYear: amount2m * 6, billCount: 0, warnings: [] };
   }
 
+  // Current yearly usage from a typed units-per-bill figure. Unlike
+  // usageFromAmount, this needs no tariff bisection (units is already the
+  // engine's native input everywhere), so it also sidesteps amountGap's
+  // "this bill amount can't occur" cliff entirely.
+  function usageFromUnits(units2m, cfg) {
+    if (typeof units2m !== 'number' || !isFinite(units2m) || units2m < 0)
+      throw EngineError('UNITS_INVALID', 'Enter your bill units.');
+    return { source: 'units', units2m: units2m, unitsYear: units2m * 6, costYear: 6 * bill(units2m, cfg), billCount: 0, warnings: [] };
+  }
+
   // §3 + Bill validation. bills: [{units, amount?, maxDemandKw?, initialReading?, finalReading?}]
   function usageFromBills(bills, connection, cfg) {
     connection = connection || {};
@@ -299,7 +309,7 @@
 
   return {
     bill: bill, amountGap: amountGap, maxBillAmount: maxBillAmount, unitsFromAmount: unitsFromAmount,
-    usageFromAmount: usageFromAmount, usageFromBills: usageFromBills,
+    usageFromAmount: usageFromAmount, usageFromUnits: usageFromUnits, usageFromBills: usageFromBills,
     evEnergy: evEnergy, extraKw: extraKw, extraW: extraW, applianceEnergy: applianceEnergy,
     inverterFor: inverterFor, pricing: pricing, roofLayout: roofLayout, roofFits: roofFits, plan: plan
   };

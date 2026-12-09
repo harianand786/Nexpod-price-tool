@@ -1350,7 +1350,10 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 (async () => {
   const C = window.NEXPOD_CONFIG, E = window.NexpodEngine, SET = window.NEXPOD_SETTINGS || {};
   const API = window.NexpodApi.create(SET.apiBaseUrl);
-  const calculatorUrl = location.href;
+  const initialUrl = new URL(location.href);
+  const incomingCode = initialUrl.searchParams.get('code');
+  initialUrl.searchParams.delete('code');
+  const calculatorUrl = initialUrl.href;
   // Every number a calculation uses (tariff, EV/appliance energy, panel/inverter
   // sizing, pricing) comes from the backend's live, admin-CMS-edited reference
   // data — C starts as config.js's static copy, then this overwrites it in place
@@ -1398,10 +1401,13 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     } catch { return null; }
   };
   const save = () => {
+    if (sharedPlanData) return;
     try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', phone: '' }))); } catch { /* storage unavailable */ }
     try { if (s.name || s.service || s.phone) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service, phone: s.phone })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
   };
   let s = load() || Object.assign(fresh(), loadMe());
+  let sharedPlanData = null;
+  let sharedReadOnly = false;
 
   /* ---------- engine bridge ---------- */
   const numOrNull = v => (v === '' || v === null || v === undefined || !isFinite(+v) ? null : +v);
@@ -1415,6 +1421,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     return E.usageFromBills(bills, { sanctionedLoadKw: numOrNull(s.conn.sanctioned), phase: s.conn.phase || null, solarRts: s.conn.rts }, C);
   }
   function inputs() {
+    if (sharedPlanData) return sharedPlanData.inputs;
     return {
       usage: usage(),
       evs: ['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ type: t, bucket: s.ev[t].size, km: s.ev[t].km })),
@@ -1423,7 +1430,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       roof: null
     };
   }
-  function compute() { try { return { r: E.plan(inputs(), C) }; } catch (e) { return { err: e }; } }
+  function compute() { try { return { r: sharedPlanData ? sharedPlanData.result : E.plan(inputs(), C) }; } catch (e) { return { err: e }; } }
 
   /* ---------- validation per step ---------- */
   function validate(step) {
@@ -1702,9 +1709,9 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     h += `<div class="card"><div class="card-head"><h3>Roof space needed</h3><b class="nowrap">${num(roof.sqft)} sq ft</b></div><p class="fine" style="margin-top:6px">${roof.rows} ${roof.rows === 1 ? 'row' : 'rows'} × ${roof.cols} ${roof.cols === 1 ? 'column' : 'columns'}, ${roof.orientation} · ${roof.xM.toFixed(2)} × ${roof.yM.toFixed(2)} m with clearance and walkways. An engineer will check the available space at your site visit.</p>${roofPlan(roof, sol.panels)}<p class="fine" style="margin-top:10px">Illustration, not an installation drawing. Dashed spaces are unused.</p></div>`;
     if (r.flags.length) h += `<h3 style="margin-top:22px">Worth knowing</h3><div class="flags">${r.flags.map(flagHtml).join('')}</div>`;
     const phone = SET.contactPhone ? `<p>Or call <b class="nowrap">${esc(SET.contactPhone)}</b></p>` : '';
-    if (!s.name.trim()) h += `<div class="card on"><h3>Whose plan is this? <span class="opt-l">(optional)</span></h3><p class="fine">Add a name and it’s printed on your savings report.</p><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar"></label></div>`;
+    if (!sharedReadOnly && !s.name.trim()) h += `<div class="card on"><h3>Whose plan is this? <span class="opt-l">(optional)</span></h3><p class="fine">Add a name and it’s printed on your savings report.</p><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar"></label></div>`;
     h += `<div class="cta"><div><h2>Ready to see it on your roof?</h2><p>Book a free site visit. We confirm the system and price, then handle the paperwork.</p>${phone}</div><button type="button" class="btn go" data-act="visit">Get a site visit</button></div>`;
-    h += `<div class="actions" style="margin-top:0"><button type="button" class="btn plain" data-act="back">Edit details</button><button type="button" class="btn plain" data-act="copy">Copy plan</button><button type="button" class="btn plain" data-act="print">Print or save PDF</button><span class="fine" id="copystatus" role="status"></span></div>`;
+    h += `<div class="actions" style="margin-top:0">${sharedReadOnly ? '' : '<button type="button" class="btn plain" data-act="back">Edit details</button>'}<button type="button" class="btn plain" data-act="copy">Copy plan</button><button type="button" class="btn plain" data-act="print">Print or save PDF</button><span class="fine" id="copystatus" role="status"></span></div>`;
     h += `<details><summary>How we worked this out</summary><ul>
       <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : s.mode === 'units' ? 'the units you entered, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
       <li>Size: units a year ÷ ${num(C.sizingYield)} units per kW, rounded up to whole ${C.defaultPanelW} W panels, capped at ${maxPanels()} panels to stay within the ${C.systemCapKw} kW limit for the lowest network charge.</li>
@@ -1789,7 +1796,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 
   function report(r) {
     const m = r.money, sol = r.solar, inv = r.inverter, u = r.usage;
-    const sunH = C.districts[r.district].yield / 365;
+    const sunH = sol.kwp ? sol.generationYear / sol.kwp / 365 : 0;
     const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     const billCount = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').length : 0;
     const billNow = u.nowCostYear / 6, billBase = m.baselineYear / 6, billAfter = m.billAfter2m;
@@ -1828,7 +1835,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     const withLoadsLabel = u.evUnitsYear && !u.appUnitsYear ? 'With EVs, no solar' : 'With new loads, no solar';
     const years = 10;
     const after = m.savingYear * 10 - m.netCost;
-    const footSource = billCount ? `your last ${billCount} EB ${billCount === 1 ? 'bill' : 'bills'}` : s.mode === 'units' ? `your usual ${num(s.units)} units every 2 months` : `your usual EB bill of ${inr(s.amount)}`;
+    const footSource = billCount ? `your last ${billCount} EB ${billCount === 1 ? 'bill' : 'bills'}` : s.mode === 'bills' ? 'your saved EB usage' : s.mode === 'units' ? `your usual ${num(s.units)} units every 2 months` : `your usual EB bill of ${inr(s.amount)}`;
     const meta = `<div class="p1-meta">${s.name.trim() ? `<b>${esc(s.name.trim())}</b>` : '<b>Your solar plan</b>'}<span>${s.mode === 'bills' && s.service ? `Service no. ${esc(svcFmt(s.service))} / ` : ''}${today}</span></div>`;
     const maintenance = C.report && C.report.freeMaintenanceYears;
     const microAddOn = C.report && C.report.microInverterAddOn;
@@ -1922,11 +1929,11 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 
   /* ---------- render ---------- */
   function render(scroll) {
-    $('rail').innerHTML = STEPS.map(({ id, name }) => `<li><button type="button" data-step="${id}" class="${id < s.step ? 'done' : ''}" ${id === s.step ? 'aria-current="step"' : ''} ${id > s.furthest ? 'disabled' : ''}><span>${name}</span></button></li>`).join('');
+    $('rail').innerHTML = STEPS.map(({ id, name }) => `<li><button type="button" data-step="${id}" class="${id < s.step ? 'done' : ''}" ${id === s.step ? 'aria-current="step"' : ''} ${sharedReadOnly && id !== 5 || id > s.furthest ? 'disabled' : ''}><span>${name}</span></button></li>`).join('');
     const { r } = compute();
     let html;
     if (s.step > 0 && !r) s.step = 0;
-    if (s.step === 5 && r) ensureShare(r);
+    if (s.step === 5 && r && !sharedPlanData) ensureShare(r);
     if (s.step === 0) html = screen0();
     else if (s.step === 2) html = screen2(r);
     else html = screen5(r);
@@ -1944,6 +1951,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   const showErr = msg => { const e = $('err'); if (e) e.textContent = msg; };
 
   function go(to) {
+    if (to !== 5) leaveSharedPlan();
     s.step = to; s.furthest = Math.max(s.furthest, to);
     if (to === 2) anim = { kind: 'screen' };
     render(true);
@@ -1971,7 +1979,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     const b = e.target.closest('button'); if (!b || !$('screen').contains(b) && !$('rail').contains(b)) return;
     try {
       if (b.dataset.mode) { if (s.mode !== b.dataset.mode) s.usageShown = false; s.mode = b.dataset.mode; render(); return; }
-      if (b.dataset.step !== undefined) { const to = +b.dataset.step; if (to > s.step) validate(s.step); if (to <= s.furthest) go(to); return; }
+      if (b.dataset.step !== undefined) { const to = +b.dataset.step; if (sharedReadOnly && to !== 5) return; if (to > s.step) validate(s.step); if (to <= s.furthest) go(to); return; }
       // picture pickers
       if (b.dataset.pk === 'ac') { const i = +b.dataset.cat; if (!s.ac[i]) s.ac[i] = 1; render(); return; }
       if (b.dataset.pk) { const u = uiOf(b.dataset.pk), i = +b.dataset.cat; u.cat = u.cat === i ? null : i; if (u.cat !== null) anim = { kind: 'gallery', key: b.dataset.pk }; render(); return; }
@@ -1998,7 +2006,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
           $('usage-summary')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
         } else go(s.step === 0 ? 2 : 5);
       }
-      else if (a === 'back') { s.step = s.step === 2 ? 0 : 2; render(true); }
+      else if (a === 'back') { leaveSharedPlan(); s.step = s.step === 2 ? 0 : 2; render(true); }
       else if (a === 'clearbills') { clearBills(); s.usageShown = false; showErr(''); render(); }
       else if (a === 'fetchbills') { showErr(''); fetchBills(); }
       else if (a === 'visit') openLead();
@@ -2173,7 +2181,13 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   }
 
   /* ---------- share link and site-visit dialog ---------- */
-  const shareUrl = code => new URL('plan.html?code=' + encodeURIComponent(code), calculatorUrl).href;
+  const shareUrl = code => { const url = new URL(calculatorUrl); url.searchParams.set('code', code); return url.href; };
+  function leaveSharedPlan() {
+    if (!sharedPlanData) return;
+    sharedPlanData = null;
+    sharedReadOnly = false;
+    Object.assign(shareState, { key: '', code: '', status: 'idle', error: '' });
+  }
   function syncBrowserUrl() {
     const target = s.step === 5 && shareState.status === 'ready' && shareState.code ? shareUrl(shareState.code) : calculatorUrl;
     if (location.href !== target) try { history.replaceState(null, '', target); } catch { /* file previews cannot change path */ }
@@ -2228,13 +2242,46 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     }
   };
 
-  $('restart').onclick = () => { clearBills(); s = fresh(); billWho = { name: '', service: '' }; Object.assign(shareState, { key: '', code: '', status: 'idle', error: '' }); try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ } render(true); };
+  $('restart').onclick = () => { leaveSharedPlan(); clearBills(); s = fresh(); billWho = { name: '', service: '' }; Object.assign(shareState, { key: '', code: '', status: 'idle', error: '' }); try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ } render(true); };
 
   // "Save as PDF" names the file after the page title: make it the customer's plan while printing the report.
   const pageTitle = document.title;
   addEventListener('beforeprint', () => { if (document.body.classList.contains('has-report')) document.title = 'Nexpod Solar Plan' + (s.name.trim() ? ' - ' + s.name.trim() : ''); });
   addEventListener('afterprint', () => { document.title = pageTitle; });
-  render();
+  async function start() {
+    if (!incomingCode) { render(); return; }
+    try {
+      if (!API.enabled) throw new Error('This plan needs a connection to Nexpod.');
+      const data = await API.sharedPlan(incomingCode);
+      if (!data || !data.inputs || !data.result) throw new Error('This plan could not be loaded.');
+      sharedReadOnly = shareState.code !== incomingCode || s.step !== 5;
+      if (sharedReadOnly) {
+        s = fresh();
+        s.step = 5;
+        s.furthest = 5;
+        const usage = data.inputs.usage || {};
+        s.mode = ['bills', 'amount', 'units'].includes(usage.source) ? usage.source : 'units';
+        s.units = usage.units2m || 0;
+        s.amount = (usage.costYear || 0) / 6;
+        for (const ev of data.inputs.evs || []) if (s.ev[ev.type]) {
+          const size = C.ev[ev.type].findIndex(bucket => bucket.id === ev.bucket);
+          Object.assign(s.ev[ev.type], { on: true, size: Math.max(0, size), km: ev.km });
+        }
+      }
+      sharedPlanData = data;
+      Object.assign(shareState, { code: incomingCode, status: 'ready' });
+      render();
+    } catch (err) {
+      const local = s.step === 5 ? compute().r : null;
+      if (shareState.code === incomingCode && local) {
+        sharedPlanData = { inputs: inputs(), result: local };
+        render();
+        return;
+      }
+      $('screen').innerHTML = `<div class="card"><h2>Plan unavailable</h2><p>${esc(err.message || 'This link could not be opened.')}</p></div>`;
+    }
+  }
+  start();
 })();
 </script>
 </body>

@@ -17,10 +17,9 @@ The customer retrieves recent bills with their TNPDCL service number and registe
 | `src/vendor/gsap/` | GSAP 3.15.1 and its ScrollTo plugin (free under GSAP's standard licence), copied by `npm install`. Animates the vehicle and appliance pickers. Without it, or when the visitor asks for reduced motion, the pickers work without animation. |
 | `src/app.js` | The user interface and the printed report. It only collects inputs and shows the engine's results. |
 | `src/api.js` | Calls to the backend endpoints (`/api/bills/fetch`, `/api/plan/share`, `/api/leads`). |
-| `backend/billparse.js` | Optional helper for the backend, not loaded by the page. It turns the text of a bill PDF into bill figures (Consumption, Bill Amount, Max Dmd, service number, name, sanctioned load, phase, Solar RTS). Pure functions, tested in Node. A Node backend can use it after extracting the PDF text. |
 | `src/index.html`, `src/styles.css`, `src/assets/` | The page, SVG silhouettes, the Nexpod logo and favicon, plus the **settings block** the website team fills in. |
-| `tests/` | `engine.test.js`: every acceptance row from the spec, plus the report figures. `billparse.test.js`: bill text layouts for `backend/billparse.js`. |
-| `dist/nexpod-solar-calculator.html`, `dist/plan.html` | Self-contained calculator and shared-plan pages produced by `npm run build`. Publish both in the same directory. |
+| `tests/` | `engine.test.js`: engine acceptance rows and report figures. |
+| `dist/nexpod-solar-calculator.html`, `dist/plan.html` | The calculator and a redirect for older shared links, produced by `npm run build`. Publish both in the same directory. |
 
 ## Run and test
 
@@ -35,10 +34,10 @@ Open the calculator through a web server (`npm run dev`, or XAMPP at `http://loc
 
 ## Putting it on the website
 
-1. Set the same `window.NEXPOD_SETTINGS.apiBaseUrl` in `src/index.html` and `src/plan.html` before building:
+1. Set `window.NEXPOD_SETTINGS.apiBaseUrl` in `src/index.html` before building:
    - `apiBaseUrl`: the backend. Bill retrieval uses `POST /api/bills/fetch` and site-visit requests use `POST /api/leads`. If the backend is on another origin, it must allow this page's origin (CORS). Without it, customers can use the amount or units path.
    - `whatsappNumber` / `contactPhone`: set to the website's own number (+91 98402-17047). With no backend, a site-visit request opens WhatsApp with the customer's plan typed in.
-2. Either host the `src/` folder as is (for example at `/solar-calculator/`), or publish both HTML files from `dist/` in the same directory. The final page creates a share link through `POST /api/plan/share`; PDF download opens directly. A site-visit request still requires contact consent.
+2. Either host the `src/` folder as is (for example at `/solar-calculator/`), or publish both HTML files from `dist/` in the same directory. The final page creates a share link on the calculator URL through `POST /api/plan/share`; refreshing it reloads the saved result in the calculator. `plan.html` forwards older links. PDF download opens directly. A site-visit request still requires contact consent.
 3. The backend should `require('./engine.js')` and `require('./config.js')`, so the quote a customer sees and the quote you store always match. Every result carries `configVersion`.
 
 ## Future energy needs (step 2)

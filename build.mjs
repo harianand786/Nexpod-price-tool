@@ -28,15 +28,7 @@ mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/nexpod-solar-calculator.html', import.meta.url), html);
 console.log('dist/nexpod-solar-calculator.html', (html.length / 1024).toFixed(1) + ' KB');
 
-// The calculator's share links open plan.html beside it. Bundle that replay
-// page too so the published dist folder works without separate source files.
-let shared = src('plan.html')
-  .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${src('styles.css')}</style>`);
-for (const f of ['api.js', 'plan.js'])
-  shared = shared.replace(`<script src="${f}"></script>`, () => `<script>\n${src(f).replace(/<\/script/gi, '<\\/script')}</script>`);
-shared = shared.replaceAll('href="assets/favicon.svg"', () => `href="${icon}"`)
-  .replaceAll('assets/ev/car-silhouettes.png', () => carSilhouettes)
-  .replaceAll('assets/ev/bike-silhouettes.png', () => bikeSilhouettes);
-if (shared.includes('<script src="') || /['"]assets\//.test(shared)) throw new Error('build: shared plan page has an unresolved asset');
-writeFileSync(new URL('./dist/plan.html', import.meta.url), shared);
-console.log('dist/plan.html', (shared.length / 1024).toFixed(1) + ' KB');
+// Keep old plan.html links working by forwarding them to the calculator.
+const redirect = src('plan.html').replaceAll('index.html', 'nexpod-solar-calculator.html');
+writeFileSync(new URL('./dist/plan.html', import.meta.url), redirect);
+console.log('dist/plan.html', (redirect.length / 1024).toFixed(1) + ' KB');

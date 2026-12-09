@@ -1,41 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f3efe4">
 <meta name="robots" content="noindex">
-<title>Nexpod | Your saved solar plan</title>
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="styles.css">
+<title>Opening your Nexpod solar plan</title>
 <script>
-  // Same settings block as index.html — keep apiBaseUrl in sync with it.
-  window.NEXPOD_SETTINGS = {
-    apiBaseUrl: 'http://localhost:4000',
-    contactPhone: '+91 98402-17047',
-    whatsappNumber: '919840217047',
-    homeUrl: 'https://nexpodenergy.com/'
-  };
+  // Older share links used plan.html. Open the same result in the calculator.
+  location.replace(new URL('index.html' + location.search + location.hash, location.href));
 </script>
 </head>
-<body>
-<main id="screen">
-  <div id="report"><p class="card">Loading your plan…</p></div>
-  <div class="card" id="callcard" style="display:none">
-    <h3>Questions, or ready to go ahead?</h3>
-    <p class="fine">Leave your number and we'll call you about this plan — no need to redo the calculator.</p>
-    <form id="callform">
-      <label>Name<input id="cname" required maxlength="60"></label>
-      <label>Mobile number<input id="cphone" required inputmode="numeric" maxlength="10" placeholder="98765 43210"></label>
-      <button type="submit" class="btn go">Request a call back</button>
-      <span class="fine" id="callstatus" role="status"></span>
-    </form>
-  </div>
-</main>
-<script src="api.js"></script>
-<script src="plan.js"></script>
-</body>
+<body><p>Opening your solar plan… <a href="index.html">Open the calculator</a></p></body>
 </html>

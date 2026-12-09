@@ -81,18 +81,33 @@
   }
 
   // §3 + Bill validation. bills: [{units, amount?, maxDemandKw?, initialReading?, finalReading?}]
+  // Sub total of the bills read (each bill covers 2 months). Shown under the bills table, and the same sums
+  // usageFromBills scales to a year, so the two always agree.
+  //   units, amount      sum over the bills; a bill with no amount is priced with the LA1A tariff
+  //   estimatedAmounts   how many amounts were worked out that way (the table marks them with *)
+  //   maxDemandKw        the highest max demand on any bill (null if none shows one); never added up
+  //   avgUnits, avgAmount  per bill, i.e. per 2 months
+  function billTotals(bills, cfg) {
+    var valid = (bills || []).filter(function (b) { return b && isFinite(b.units) && b.units !== null && b.units >= 0; });
+    var t = { count: valid.length, units: 0, amount: 0, estimatedAmounts: 0, maxDemandKw: null, avgUnits: 0, avgAmount: 0 };
+    valid.forEach(function (b) {
+      t.units += b.units;
+      if (isFinite(b.amount) && b.amount !== null) t.amount += b.amount;
+      else { t.amount += bill(b.units, cfg); t.estimatedAmounts++; }
+      if (isFinite(b.maxDemandKw) && b.maxDemandKw !== null) t.maxDemandKw = Math.max(t.maxDemandKw || 0, b.maxDemandKw);
+    });
+    if (t.count) { t.avgUnits = t.units / t.count; t.avgAmount = t.amount / t.count; }
+    return t;
+  }
+
   function usageFromBills(bills, connection, cfg) {
     connection = connection || {};
     var valid = (bills || []).filter(function (b) { return b && isFinite(b.units) && b.units >= 0; });
     if (!valid.length) throw EngineError('NO_BILLS', 'Add at least one bill.');
     if (connection.tariff && String(connection.tariff).toUpperCase() !== 'LA1A')
       throw EngineError('NOT_LA1A', 'This calculator covers home (LA1A) connections only.');
-    var units = 0, cost = 0, maxDemand = null, warnings = [];
-    valid.forEach(function (b) {
-      units += b.units;
-      cost += isFinite(b.amount) && b.amount !== null ? b.amount : bill(b.units, cfg);
-      if (isFinite(b.maxDemandKw) && b.maxDemandKw !== null) maxDemand = Math.max(maxDemand || 0, b.maxDemandKw);
-    });
+    var t = billTotals(valid, cfg), warnings = [];
+    var units = t.units, cost = t.amount, maxDemand = t.maxDemandKw;
     var scale = 6 / valid.length;
     if (valid.length < 6) warnings.push({ code: 'FEWER_THAN_6_BILLS', count: valid.length });
     for (var i = 1; i < valid.length; i++) {
@@ -225,9 +240,13 @@
     if (!isFinite(usage.unitsYear) || usage.unitsYear < 0) throw EngineError('USAGE', 'Usage is missing.');
 
     var evs = inputs.evs || [];
+    // ev.inBillsMonths: an EV bought in the last 12 months is already charging at home, so that many months of the
+    // last year's bills include it. Only the remaining months are added, so its charging is counted once.
     var evDetail = evs.map(function (ev) {
-      var kwh = evEnergy(ev, cfg), b = evBucket(ev.type, ev.bucket, cfg);
-      return { type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: kwh, extraKw: extraKw(kwh, cfg), chargerKw: b.chargerKw };
+      var full = evEnergy(ev, cfg), b = evBucket(ev.type, ev.bucket, cfg);
+      var inBills = Math.max(0, Math.min(12, Math.floor(+ev.inBillsMonths || 0)));
+      var kwh = full * (12 - inBills) / 12;
+      return { key: ev.key || ev.type, type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: kwh, fullKwhYear: full, inBillsMonths: inBills, extraKw: extraKw(kwh, cfg), chargerKw: b.chargerKw };
     });
     var evUnits = evDetail.reduce(function (a, e) { return a + e.kwhYear; }, 0);
     var app = applianceEnergy(inputs.appliances, cfg);
@@ -309,7 +328,7 @@
 
   return {
     bill: bill, amountGap: amountGap, maxBillAmount: maxBillAmount, unitsFromAmount: unitsFromAmount,
-    usageFromAmount: usageFromAmount, usageFromUnits: usageFromUnits, usageFromBills: usageFromBills,
+    usageFromAmount: usageFromAmount, usageFromUnits: usageFromUnits, usageFromBills: usageFromBills, billTotals: billTotals,
     evEnergy: evEnergy, extraKw: extraKw, extraW: extraW, applianceEnergy: applianceEnergy,
     inverterFor: inverterFor, pricing: pricing, roofLayout: roofLayout, roofFits: roofFits, plan: plan
   };

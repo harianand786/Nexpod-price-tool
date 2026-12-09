@@ -86,6 +86,18 @@ test('pilot end-to-end — Dhaliyur with long-range SUV at 100 km', () => {
   assert.equal(r.roof.fits, false);
 });
 
+test('EV bought in the last 12 months: only the months not yet in the bills are added', () => {
+  const usage = dhaliyurUsage(), ev = { type: 'car', bucket: '4W-L', km: 100 };
+  const fresh = E.plan({ usage, evs: [ev], phase: 'three' }, cfg);
+  const bought = E.plan({ usage, evs: [{ ...ev, inBillsMonths: 4 }], phase: 'three' }, cfg);
+  near(bought.usage.evUnitsYear, fresh.usage.evUnitsYear * 8 / 12, 0.01, 'EV kWh/yr, 8 months added');
+  near(bought.extras.ev[0].fullKwhYear, 6915, 1, 'full EV kWh/yr kept for display');
+  assert.equal(bought.extras.ev[0].inBillsMonths, 4);
+  assert.ok(bought.solar.kwpNeeded < fresh.solar.kwpNeeded, 'smaller plant');
+  const all = E.plan({ usage, evs: [{ ...ev, inBillsMonths: 99 }], phase: 'three' }, cfg);
+  assert.equal(all.usage.evUnitsYear, 0, 'a full year already in the bills adds nothing');
+});
+
 test('pilot — same customer, no EV', () => {
   const r = E.plan({ usage: dhaliyurUsage(), phase: 'three' }, cfg);
   assert.equal(r.solar.panels, 7);
@@ -109,6 +121,30 @@ test('edge — 5 bills scale by 6/5 and warn', () => {
   const u = E.usageFromBills([500, 600, 700, 800, 900].map(units => ({ units })), {}, cfg);
   near(u.unitsYear, 3500 * 6 / 5, 0.001, 'scaled');
   assert.ok(u.warnings.some(w => w.code === 'FEWER_THAN_6_BILLS'));
+});
+
+test('bill sub total — sums units and amounts, prices a missing amount, keeps the highest max demand', () => {
+  const t = E.billTotals([
+    { units: 500, amount: 2000, maxDemandKw: 3.2 },
+    { units: 600, amount: null, maxDemandKw: 4.1 },
+    { units: 700, amount: 3100, maxDemandKw: null },
+    { units: NaN, amount: 999 }, null
+  ], cfg);
+  assert.equal(t.count, 3);
+  assert.equal(t.units, 1800);
+  near(t.amount, 2000 + E.bill(600, cfg) + 3100, 0.001, 'amount');
+  assert.equal(t.estimatedAmounts, 1);
+  assert.equal(t.maxDemandKw, 4.1);
+  assert.equal(t.avgUnits, 600);
+  near(t.avgAmount, t.amount / 3, 0.001, 'average amount');
+  assert.deepEqual(E.billTotals([], cfg), { count: 0, units: 0, amount: 0, estimatedAmounts: 0, maxDemandKw: null, avgUnits: 0, avgAmount: 0 });
+});
+
+test('bill sub total matches the yearly usage (sub total × 6 ÷ bills)', () => {
+  const t = E.billTotals(dhaliyurBills, cfg), u = dhaliyurUsage();
+  near(u.unitsYear, t.units * 6 / t.count, 0.001, 'units a year');
+  near(u.costYear, t.amount * 6 / t.count, 0.001, 'cost a year');
+  assert.equal(u.maxDemandKw, t.maxDemandKw);
 });
 
 test('edge — reading gap and existing solar', () => {

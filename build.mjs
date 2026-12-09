@@ -8,7 +8,7 @@ let html = src('index.html')
   .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${src('styles.css')}</style>`);
 // Scripts are inlined, GSAP included (picker animations; small, and the page still works without it).
 // "</script" inside a script would end the tag early, so it is written as "<\/script".
-for (const f of ['vendor/gsap/gsap.min.js', 'config.js', 'engine.js', 'api.js', 'app.js'])
+for (const f of ['vendor/gsap/gsap.min.js', 'config.js', 'engine.js', 'api.js', 'pdf.js', 'app.js'])
   html = html.replace(`<script src="${f}"></script>`, () => `<script>\n${src(f).replace(/<\/script/gi, '<\\/script')}</script>`);
 if (html.includes('<script src="')) throw new Error('build: a script was not inlined');
 

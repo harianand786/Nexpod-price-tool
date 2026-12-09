@@ -14,16 +14,19 @@
   const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
   const num = n => Math.round(n).toLocaleString('en-IN');
   const kw1 = n => (Math.round(n * 10) / 10).toFixed(1);
-  const STEPS = [{ id: 0, name: 'Electricity usage' }, { id: 2, name: 'EVs & appliances' }, { id: 5, name: 'Solar estimate' }];
+  const STEPS = [{ id: 0, name: 'Electricity usage' }, { id: 5, name: 'Solar estimate' }]; // EVs & appliances sit on the first page, so no step of their own
   const KEY = 'nexpod-solar-v1';
   const GAP = E.amountGap(C), MAXAMT = Math.floor(E.maxBillAmount(C));
   const maxPanels = () => Math.floor(C.systemCapKw / (C.defaultPanelW / 1000) + 1e-9);
 
+  const evSet = () => ({ bike: { on: false, size: 0, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 0, model: -1, distance: 0, km: C.distance.car[0] } });
   const fresh = () => ({
-    v: 1, step: 0, furthest: 0, usageShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '',
+    v: 1, step: 0, furthest: 0, usageShown: false, futureShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '',
     bills: Array.from({ length: 6 }, () => ({ units: '', amount: '', demand: '' })),
     conn: { sanctioned: '', phase: '', rts: false },
-    ev: { bike: { on: false, size: 0, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 0, model: -1, distance: 0, km: C.distance.car[0] } },
+    ev: evSet(),
+    evNext: evSet(), evAnother: false, // "Bought one" + the optional EV they plan to buy next (car2 / bike2 in the pickers)
+    evPlan: '', evSince: '',
     ac: [0, 0, 0], induction: 0, geyser: false, heatType: 0
   });
   // Name, service number and phone are personal data: kept for this browser tab only (sessionStorage, cleared when the
@@ -42,7 +45,8 @@
       if (state.furthest === 4) state.furthest = 5;
       if (state.step === 3) state.step = 2;
       if (state.furthest === 3) state.furthest = 2;
-      if (state.step === 2) state.ev = fresh().ev;
+      if (state.step === 2) { state.ev = fresh().ev; state.step = 0; state.usageShown = true; state.futureShown = true; } // EVs & appliances now sit on the first page
+      if (!state.evPlan && (state.ev.car.on || state.ev.bike.on)) state.evPlan = 'planning'; // saved before the EV question
       delete state.appStep; delete state.indType; delete state.acType;
       delete state.phase; delete state.phaseTouched; delete state.district; delete state.roof;
       state.phone = loadMe().phone;
@@ -66,10 +70,24 @@
     const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand) }));
     return E.usageFromBills(bills, { sanctionedLoadKw: numOrNull(s.conn.sanctioned), phase: s.conn.phase || null, solarRts: s.conn.rts }, C);
   }
+  /* EV question: bought in the last 12 months / planning in the next 12 / no plans */
+  const hasEv = () => s.evPlan === 'bought' || s.evPlan === 'planning';
+  const nextEv = () => s.evPlan === 'bought' && s.evAnother; // optional second EV, bought within the next 12 months
+  // Picker keys: 'car' / 'bike' = the EV they have (or plan), 'car2' / 'bike2' = the next EV
+  const evT = k => k.replace(/2$/, '');
+  const evOf = k => (k.endsWith('2') ? s.evNext : s.ev)[evT(k)];
+  const monthIdx = d => d.getFullYear() * 12 + d.getMonth();
+  // The last 12 months, newest first, as { v: 'YYYY-MM', label: 'Dec 2026' }
+  const evMonths = () => Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return { v: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) }; });
+  // Whole months of home charging already inside the last year's bills (0 if it started this month)
+  const evMonthsInBills = () => { const m = /^(\d{4})-(\d{2})$/.exec(s.evSince || ''); return m ? Math.max(0, Math.min(12, monthIdx(new Date()) - (+m[1] * 12 + +m[2] - 1))) : 0; };
   function inputs() {
     return {
       usage: usage(),
-      evs: ['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ type: t, bucket: s.ev[t].size, km: s.ev[t].km })),
+      evs: hasEv() ? [
+        ...['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ key: t, type: t, bucket: s.ev[t].size, km: s.ev[t].km, inBillsMonths: s.evPlan === 'bought' ? evMonthsInBills() : 0 })),
+        ...(nextEv() ? ['bike', 'car'].filter(t => s.evNext[t].on).map(t => ({ key: t + '2', type: t, bucket: s.evNext[t].size, km: s.evNext[t].km, inBillsMonths: 0 })) : [])
+      ] : [],
       appliances: { ac: s.ac, induction: s.induction, geyser: s.geyser },
       phase: s.mode === 'bills' && s.conn.phase ? s.conn.phase : 'single', panelW: C.defaultPanelW, district: C.defaultDistrict,
       roof: null
@@ -104,7 +122,13 @@
         }
       }
     }
-    if (step === 2) for (const t of ['bike', 'car']) if (s.ev[t].on && !(s.ev[t].km >= C.ev.minKm && s.ev[t].km <= C.ev.maxKm)) throw new Error(`Daily driving must be between ${C.ev.minKm} and ${C.ev.maxKm} km.`);
+    if (step === 2) {
+      if (!s.evPlan) throw new Error('Tell us if you have an electric vehicle, or plan to get one.');
+      if (s.evPlan === 'bought' && !evMonths().some(m => m.v === s.evSince)) throw new Error('Choose the month you started charging your EV at home.');
+      if (hasEv() && !s.ev.car.on && !s.ev.bike.on) throw new Error('Choose your car or scooter, or pick “No EV plans yet”.');
+      if (nextEv() && !s.evNext.car.on && !s.evNext.bike.on) throw new Error('Choose the EV you plan to buy, or untick “Planning to buy another EV”.');
+    }
+    if (step === 2 && hasEv()) for (const k of ['bike', 'car', ...(nextEv() ? ['bike2', 'car2'] : [])]) if (evOf(k).on && !(evOf(k).km >= C.ev.minKm && evOf(k).km <= C.ev.maxKm)) throw new Error(`Daily driving must be between ${C.ev.minKm} and ${C.ev.maxKm} km.`);
   }
 
   /* ---------- pieces ---------- */
@@ -112,7 +136,7 @@
   const pressed = (a, b) => `aria-pressed="${a === b}"`;
   function controls() {
     const st = s.step;
-    const next = st === 0 ? (s.usageShown ? 'Continue' : 'See my usage') : 'Build my solar plan';
+    const next = st === 0 ? (!s.usageShown ? 'See my usage' : !s.futureShown ? 'Continue' : 'Build my solar plan') : 'Build my solar plan';
     return `<p class="err" id="err" role="alert"></p><div class="actions">${st ? '<button type="button" class="btn plain" data-act="back">Back</button>' : ''}<button type="button" class="btn go" data-act="next">${next}</button></div>`;
   }
   const effectLine = r => r ? `Your yearly bill before solar: <b class="nowrap">${inr(r.money.todayModelYear)}</b> today → <b class="nowrap">${inr(r.money.baselineYear)}</b> with these.` : '';
@@ -132,7 +156,7 @@
 
   /* ---------- screens ---------- */
   function screen0() {
-    let h = head('Size solar for your home in about 3 minutes', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
+    let h = head('Get your free energy in 3 min', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
     h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>Find my bills</b><small>Use your service number and registered mobile</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button><button type="button" class="choice" data-mode="units" ${pressed(s.mode, 'units')}><b>I know my units</b><small>Quick estimate from the units on your bill</small></button></div>`;
     if (s.mode === 'amount' || s.mode === 'units') {
       h += `<div class="card"><h3>Your details</h3><p class="fine">Add your name and mobile number so we can keep your estimate with your contact details when you choose to save it or request a visit. These details stay in this browser tab until then.</p><div class="two"><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}" aria-describedby="cname-error" required><small class="field-error" id="cname-error" hidden>Enter your name to continue.</small></label><label class="f" for="contactphone">Mobile number<input type="tel" id="contactphone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(s.phone)}" required></label></div></div>`;
@@ -148,6 +172,8 @@
     }
     const { r } = compute();
     if (s.usageShown && r) h += `<section id="usage-summary" class="usage-summary" aria-labelledby="usage-title">${usageSection(r)}</section>`;
+    // Continue after the usage opens EVs & appliances here, on the same page (no separate screen)
+    if (s.usageShown && s.futureShown && r) h += futureSection(r);
     return h + controls();
   }
 
@@ -225,7 +251,7 @@
   const uiOf = k => ui[k] || (ui[k] = { cat: null, edit: false });
   let anim = null; // what to animate after the next render
 
-  const catCard = (key, i, c) => `<button type="button" class="pk-cat" data-pk="${key}" data-cat="${i}" aria-pressed="${c.on}" aria-expanded="${uiOf(key).cat === i}"><span class="pk-ph">${key === 'car' ? carSprite(i) : key === 'bike' ? bikeSprite(i) : drawing(c.draw, c.scale || 1)}</span><span class="pk-txt"><b>${esc(c.title)}</b><small>${esc(c.sub)}</small></span>${c.badge ? `<span class="pk-badge">${c.badge}</span>` : ''}</button>`;
+  const catCard = (key, i, c) => `<button type="button" class="pk-cat" data-pk="${key}" data-cat="${i}" aria-pressed="${c.on}" aria-expanded="${uiOf(key).cat === i}"><span class="pk-ph">${evT(key) === 'car' ? carSprite(i) : evT(key) === 'bike' ? bikeSprite(i) : drawing(c.draw, c.scale || 1)}</span><span class="pk-txt"><b>${esc(c.title)}</b><small>${esc(c.sub)}</small></span>${c.badge ? `<span class="pk-badge">${c.badge}</span>` : ''}</button>`;
   const clearButton = (key, label, ci = null) => `<button type="button" class="pk-x" data-pk-clear="${key}"${ci === null ? '' : ` data-cat="${ci}"`} aria-label="Remove ${esc(label)}" title="Remove ${esc(label)}">×</button>`;
   const sizeChoice = (key, i, c) => `<div class="pk-choice${c.on ? ' selected' : ''}">${catCard(key, i, c)}${c.on ? clearButton(key, c.title, i) : ''}</div>`;
   function gallery(key, ci, models, sel, title) {
@@ -234,26 +260,26 @@
         return `<div class="pk-choice${sel === j ? ' selected' : ''}">` + `<button type="button" class="pk-model" data-pk-pick="${key}" data-cat="${ci}" data-model="${j}" aria-pressed="${sel === j}"><b>${esc(m.name)}</b></button>` + (sel === j ? clearButton(key, m.name, ci) : '') + `</div>`;
       }).join('')}</div></div>`;
   }
-  const chosen = (key, m, d, kicker, body) => `<div class="pk-chosen" id="ch-${key}">${clearButton(key, m.name)}<span class="pk-ph">${key === 'car' ? carSprite(s.ev.car.size) : key === 'bike' ? bikeSprite(s.ev.bike.size) : drawing(d)}</span><div class="pk-chosen-body"><p class="pk-kicker">${UI.check}<span>${esc(kicker)}</span></p><h4>${esc(m.name)}</h4>${body || ''}<div class="pk-acts"><button type="button" class="btn plain" data-pk-change="${key}">Change</button></div></div></div>`;
+  const chosen = (key, m, d, kicker, body) => `<div class="pk-chosen" id="ch-${key}">${clearButton(key, m.name)}<span class="pk-ph">${evT(key) === 'car' ? carSprite(evOf(key).size) : evT(key) === 'bike' ? bikeSprite(evOf(key).size) : drawing(d)}</span><div class="pk-chosen-body"><p class="pk-kicker">${UI.check}<span>${esc(kicker)}</span></p><h4>${esc(m.name)}</h4>${body || ''}<div class="pk-acts"><button type="button" class="btn plain" data-pk-change="${key}">Change</button></div></div></div>`;
   const keepBtn = (key, name) => uiOf(key).edit ? `<p class="pk-keep"><button type="button" class="linkbtn" data-pk-keep="${key}">Keep ${esc(name)}</button></p>` : '';
 
 
   /* Step 2: vehicles */
   const evModel = t => {
-    const e = s.ev[t], b = C.ev[t][e.size];
+    const e = evOf(t), b = C.ev[evT(t)][e.size];
     return e.model >= 0 && b.catalogue[e.model] || { name: `Another ${b.label.toLowerCase()}` };
   };
   function kmBlock(t) {
-    const e = s.ev[t], max = t === 'car' ? 200 : 120;
-    return `<div class="pk-usage"><label class="f" for="km-${t}">How many kilometres do you travel per day?</label><div class="km-row"><span class="km-in"><input type="number" id="km-${t}" data-km="${t}" min="${C.ev.minKm}" max="${C.ev.maxKm}" step="1" inputmode="numeric" value="${isFinite(e.km) ? e.km : ''}" placeholder="e.g. ${C.distance[t][0]}"><span>km</span></span>`
+    const e = evOf(t), T = evT(t), max = T === 'car' ? 200 : 120;
+    return `<div class="pk-usage"><label class="f" for="km-${t}">How many kilometres do you travel per day?</label><div class="km-row"><span class="km-in"><input type="number" id="km-${t}" data-km="${t}" min="${C.ev.minKm}" max="${C.ev.maxKm}" step="1" inputmode="numeric" value="${isFinite(e.km) ? e.km : ''}" placeholder="e.g. ${C.distance[T][0]}"><span>km</span></span>`
       + `<input type="range" class="km-r" id="kmr-${t}" data-kmr="${t}" min="1" max="${max}" step="1" value="${Math.min(max, Math.max(1, e.km || 1))}" aria-label="Kilometres per day"></div>`
-      + `<div class="chips" id="chips-${t}">${C.distance.labels.map((l, i) => `<button type="button" class="chip" data-kmset="${t}" data-v="${C.distance[t][i]}" aria-pressed="${e.km === C.distance[t][i]}">${esc(cap(l.toLowerCase()))} · ${C.distance[t][i]} km</button>`).join('')}</div></div>`;
+      + `<div class="chips" id="chips-${t}">${C.distance.labels.map((l, i) => `<button type="button" class="chip" data-kmset="${t}" data-v="${C.distance[T][i]}" aria-pressed="${e.km === C.distance[T][i]}">${esc(cap(l.toLowerCase()))} · ${C.distance[T][i]} km</button>`).join('')}</div></div>`;
   }
   function vehicleBlock(t) {
-    const e = s.ev[t], list = C.ev[t], u = uiOf(t), d = i => DRAW[t][i] || DRAW[t][0];
-    let h = `<div class="card pk-card ev-card${t === 'bike' ? ' ev-bike-card' : ''}"><div class="card-head"><h3>${t === 'car' ? 'Electric car' : 'Electric scooter or bike'}</h3><span class="fine">${e.on ? 'Added to your plan' : 'Optional'}</span></div>`;
+    const T = evT(t), e = evOf(t), list = C.ev[T], u = uiOf(t), d = i => DRAW[T][i] || DRAW[T][0];
+    let h = `<div class="app-part ev-card${T === 'bike' ? ' ev-bike-card' : ''}"><div class="card-head"><h3>${T === 'car' ? 'Electric car' : 'Electric scooter or bike'}</h3><span class="fine">${e.on ? 'Added to your plan' : 'Optional'}</span></div>`;
     if (e.on && !u.edit) return h + chosen(t, evModel(t), d(e.size), list[e.size].label, '') + kmBlock(t) + '</div>';
-    h += `<p class="pk-q">${u.edit ? 'Pick a size, then your model' : t === 'car' ? 'Which size of car?' : 'Which kind of scooter or bike?'}</p>`;
+    h += `<p class="pk-q">${u.edit ? 'Pick a size, then your model' : T === 'car' ? 'Which size of car?' : 'Which kind of scooter or bike?'}</p>`;
     h += `<div class="pk-cats ev-cats">${list.map((b, i) => sizeChoice(t, i, { title: b.short, sub: b.blurb, draw: d(i), on: u.cat === i })).join('')}</div>`;
     if (u.cat !== null) {
       const b = list[u.cat];
@@ -261,21 +287,39 @@
     }
     return h + (e.on ? keepBtn(t, evModel(t).name) : '') + '</div>';
   }
-  function screen2(r) {
-    let h = head('Plan for what’s next', 'Thinking about an EV or new appliances? Add them below so your solar estimate covers what’s coming.');
-    h += '<section class="future-group" aria-labelledby="future-ev"><h2 id="future-ev">Planning to buy an EV?</h2><p class="fine">Choose a car or scooter, then tell us how far you usually travel.</p>';
-    h += vehicleBlock('car') + vehicleBlock('bike') + '</section>';
+  function evPlanBlock() {
+    const opt = (v, title, body) => `<button type="button" class="choice" data-evplan="${v}" ${pressed(s.evPlan, v)}><b>${title}</b><small>${body}</small></button>`;
+    let h = '<div class="seg ev-plan" role="group" aria-labelledby="future-ev">'
+      + opt('bought', 'Bought one in the last 12 months', 'We’ll find its charging in your bills, so it’s counted once and your plant isn’t oversized.')
+      + opt('planning', 'Planning to buy in the next 12 months', 'We’ll size your plant to charge it from the sun from day one.')
+      + opt('none', 'No EV plans yet', 'We’ll size for your home today and leave room to add panels later.') + '</div>';
+    if (s.evPlan === 'bought') {
+      const n = evMonthsInBills();
+      h += `<div class="card ev-since"><div class="ev-since-month"><label class="f" for="evsince">Which month did you start charging it at home?</label><select id="evsince"><option value=""${s.evSince ? '' : ' selected'} disabled>Choose a month</option>${evMonths().map(m => `<option value="${m.v}"${m.v === s.evSince ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>`
+        + `<p class="fine" id="evsince-note">${s.evSince ? evSinceNote(n) : 'Your bills already include its charging from that month on.'}</p></div>`
+        + `<button type="button" class="choice ev-another" data-evanother aria-pressed="${s.evAnother}"><span class="ev-tick" aria-hidden="true">${UI.check}</span><span><b>Planning to buy another EV too? <span class="opt-l">(optional)</span></b><small>A second car or scooter in the next 12 months. We size your plant to charge it from day one.</small></span></button></div>`;
+    }
+    return h;
+  }
+  const evSinceNote = n => n ? `About ${n} month${n === 1 ? '' : 's'} of its charging ${n === 1 ? 'is' : 'are'} already in your bills. We add only the rest of the year.` : 'Its charging isn’t in your bills yet, so we add a full year.';
+  function futureSection(r) {
+    let h = '<section id="future" class="future-section" aria-labelledby="future-title"><h2 id="future-title">Plan for what’s next</h2><p class="lede">Thinking about an EV or new appliances? Add them below so your solar estimate covers what’s coming.</p>';
+    h += '<section class="future-group" aria-labelledby="future-ev"><h2 id="future-ev">Do you have an electric vehicle, or plan to get one?</h2>';
+    h += evPlanBlock();
+    if (hasEv()) h += `<h3 class="ev-q">${nextEv() ? 'Your EV now: car or scooter, and about how many km a day?' : 'Car or scooter, and about how many km a day?'}</h3><div class="card pk-card ev-group">` + vehicleBlock('car') + vehicleBlock('bike') + '</div>'; // one card, car then scooter
+    if (nextEv()) h += '<h3 class="ev-q">The EV you plan to buy: car or scooter, and about how many km a day?</h3><div class="card pk-card ev-group ev-next">' + vehicleBlock('car2') + vehicleBlock('bike2') + '</div>';
+    h += '</section>';
     h += '<section class="future-group" aria-labelledby="future-appliances"><h2 id="future-appliances">Adding new appliances?</h2><p class="fine">Pick any AC, induction stove, or geyser you plan to add. Your current appliances are already covered by your bill.</p>';
-    h += acBlock() + indBlock() + heatBlock() + '</section>';
+    h += '<div class="card pk-card app-card">' + acBlock() + indBlock() + heatBlock() + '</div></section>';
     h += `<p class="fine" id="effect">${r ? effectLine(r) : ''}</p>`;
-    return h + controls();
+    return h + '</section>';
   }
 
   /* Appliances in the same scroll as EVs */
   const pickOf = (list, i) => list[i] || list[0];
   function acBlock() {
     const a = C.appliances, rows = a.ac.map((o, i) => ({ o, i })).filter(x => s.ac[x.i] > 0);
-    let h = `<div class="card pk-card ac-card"><div class="card-head"><h3>Air conditioners</h3><span class="fine">Only new ones you’ll add</span></div>`;
+    let h = `<div class="app-part ac-card"><div class="card-head"><h3>Air conditioners</h3><span class="fine">Only new ones you’ll add</span></div>`;
     if (rows.length) h += `<div class="pk-list">${rows.map(({ o, i }) => `<div class="pk-row" id="row-ac-${i}"><span class="pk-ph">${drawing(DRAW.ac, [0.78, 0.92, 1.06][i])}</span><div class="pk-row-txt"><p class="pk-kicker">${UI.check}<span>${tons(o)}</span></p><b>${tons(o)} AC</b><small>${esc(o.room)}</small></div><div class="pk-row-n"><span class="fine">How many?</span><div class="stepper"><button type="button" data-ac="${i}" data-d="-1" aria-label="One fewer ${o.label} AC">−</button><output aria-live="polite">${s.ac[i]}</output><button type="button" data-ac="${i}" data-d="1" aria-label="One more ${o.label} AC">+</button></div></div>${clearButton('ac', `${tons(o)} AC`, i)}</div>`).join('')}</div>`;
     h += `<p class="pk-q">${rows.length ? 'Adding a different size too?' : 'What size of AC? Pick by the room it cools.'}</p>`;
     h += `<div class="pk-cats">${a.ac.map((o, i) => sizeChoice('ac', i, { title: tons(o), sub: o.room, draw: DRAW.ac, scale: [0.78, 0.92, 1.06][i], on: s.ac[i] > 0 })).join('')}</div>`;
@@ -284,7 +328,7 @@
   }
   function indBlock() {
     const a = C.appliances;
-    let h = `<div class="card pk-card ind-card"><div class="card-head"><h3>Induction stove</h3><span class="fine">Cooking with electricity instead of gas</span></div>`;
+    let h = `<div class="app-part ind-card"><div class="card-head"><h3>Induction stove</h3><span class="fine">Cooking with electricity instead of gas</span></div>`;
     h += `<div class="ind-pick"><div class="pk-appliance-shape" aria-hidden="true">${drawing(DRAW.ind)}</div><div class="ind-pick-body"><p class="pk-q">How much of your cooking moves to induction?</p><div class="chips">${a.induction.map((o, i) => i ? `<span class="ind-option"><button type="button" class="chip" data-ind="${i}" aria-pressed="${s.induction === i}">${esc(o.label)}</button>${s.induction === i ? `<button type="button" class="ind-x" data-ind-clear aria-label="Remove ${esc(o.label)}" title="Remove ${esc(o.label)}">×</button>` : ''}</span>` : '').join('')}</div></div></div>`;
     if (s.induction) {
       const cyl = a.induction[s.induction].kwh / a.kwhPerLpgCylinder;
@@ -293,11 +337,12 @@
     return h + '</div>';
   }
   function heatBlock() {
-    const a = C.appliances, u = uiOf('heat'), m = pickOf(a.heaterTypes, s.heatType);
-    let h = `<div class="card pk-card"><div class="card-head"><h3>Water heater</h3><span class="fine">An electric geyser for the bathroom</span></div>`;
-    if (s.geyser && !u.edit) return h + chosen('heat', m, DRAW.heat, 'Hot water', '<p class="fine" style="margin:4px 0 0">We plan for hot water most days, about 8 months of the year.</p>') + '</div>';
-    h += `<div class="pk-appliance-shape" aria-hidden="true">${drawing(DRAW.heat)}</div><p class="pk-q">Which one are you getting?</p>` + gallery('heat', 0, a.heaterTypes, s.geyser ? s.heatType : null, 'Choose a type');
-    return h + (s.geyser ? keepBtn('heat', m.name) : '') + '</div>';
+    // Just yes / no: no type to choose (the engine sizes every geyser the same)
+    let h = `<div class="app-part heat-card"><div class="card-head"><h3>Water heater</h3><span class="fine">An electric geyser for the bathroom</span></div>`;
+    h += `<div class="ind-pick"><div class="pk-appliance-shape" aria-hidden="true">${drawing(DRAW.heat)}</div><div class="ind-pick-body"><p class="pk-q" id="geyser-q">Adding an electric geyser?</p><div class="chips" role="group" aria-labelledby="geyser-q">`
+      + `<button type="button" class="chip" data-geyser="1" aria-pressed="${s.geyser}">Yes</button><button type="button" class="chip" data-geyser="0" aria-pressed="${!s.geyser}">No</button></div></div></div>`;
+    if (s.geyser) h += '<p class="fine ind-savings">We plan for hot water most days, about 8 months of the year.</p>';
+    return h + '</div>';
   }
   /* Animate the names and silhouettes after a pick */
   const calm = () => !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -326,37 +371,29 @@
     window.gsap.timeline({ onComplete: fn }).to(el, { scale: .95, duration: .09, ease: 'power2.out' }).to(el, { scale: 1, duration: .14, ease: 'power2.out' });
   }
   function pickModel(key, ci, mi) {
-    if (key === 'car' || key === 'bike') {
-      const e = s.ev[key]; e.on = true; e.size = ci; e.model = mi;
-      if (!(e.km >= C.ev.minKm && e.km <= C.ev.maxKm)) e.km = C.distance[key][0];
+    if (evT(key) === 'car' || evT(key) === 'bike') {
+      const e = evOf(key); e.on = true; e.size = ci; e.model = mi;
+      if (!(e.km >= C.ev.minKm && e.km <= C.ev.maxKm)) e.km = C.distance[evT(key)][0];
       anim = { kind: 'chosen', key };
     } else if (key === 'heat') { s.heatType = mi; s.geyser = true; anim = { kind: 'chosen', key }; }
     Object.assign(uiOf(key), { cat: null, edit: false });
     render();
   }
   const syncKm = t => {
-    const e = s.ev[t], r = $('kmr-' + t), n = $('km-' + t);
+    const e = evOf(t), r = $('kmr-' + t), n = $('km-' + t);
     if (r && isFinite(e.km)) r.value = Math.min(+r.max, Math.max(1, e.km));
     if (n && document.activeElement !== n) n.value = isFinite(e.km) ? e.km : '';
     document.querySelectorAll(`#chips-${t} .chip`).forEach(c => c.setAttribute('aria-pressed', String(+c.dataset.v === e.km)));
   };
 
   function screen5(r) {
-    const m = r.money, sol = r.solar, inv = r.inverter, u = r.usage, roof = r.roof;
-    let h = head('Your solar plan', 'Based on the usage and additions you shared. We’ll confirm the system and price after a site visit.');
-    h += u.evUnitsYear || u.appUnitsYear ? `<div class="sum"><span>Today <b>${num(u.nowUnitsYear)}</b></span>${u.evUnitsYear ? `<span>+ EV <b>${num(u.evUnitsYear)}</b></span>` : ''}${u.appUnitsYear ? `<span>+ appliances <b>${num(u.appUnitsYear)}</b></span>` : ''}<span>= <b>${num(u.totalUnitsYear)}</b> units a year to cover</span></div>` : `<div class="sum"><span><b>${num(u.totalUnitsYear)}</b> units a year to cover, no new loads added</span></div>`;
-    h += `<div class="hero" style="margin-top:16px"><div><p style="margin:0 0 6px;font-weight:600">Recommended system</p><div class="big">${sol.kwp.toFixed(1)} kWp</div></div><div class="spec"><b>${sol.panels} × ${sol.panelW} W ${sol.panelType} panels</b><br>${inv.brand} ${inv.kw} kW ${inv.phase}-phase on-grid inverter<br>Makes about ${num(sol.generationYear)} units a year · no battery</div></div>`;
-    h += `<div class="metrics"><div><strong>${inr(m.savingYear)}</strong><small>saved every year</small></div><div><strong>${m.paybackYears === null ? '—' : m.paybackYears.toFixed(1) + ' years'}</strong><small>to pay back the system</small></div><div><strong>${inr(m.netCost)}</strong><small>you pay after subsidy</small></div></div>`;
-    h += `<div class="card"><h3>What it costs</h3><div class="line-item" style="margin-top:8px"><span>System price, all-inclusive<br><span class="fine">${sol.kwp.toFixed(1)} kW × ${inr(sol.panelType === 'DCR' ? C.pricing.dcrPricePerKw : C.pricing.nonDcrPricePerKw)} per kW</span></span><b class="nowrap">${inr(m.price)}</b></div><div class="line-item"><span>PM Surya Ghar subsidy<br><span class="fine">${sol.panelType === 'DCR' ? 'For DCR panels up to 3 kW, subject to approval' : 'Not available for Non-DCR systems above 5 kW'}</span></span><b class="nowrap">− ${inr(m.subsidy)}</b></div><div class="cost-total"><b>You pay</b><strong>${inr(m.netCost)}</strong></div><p class="fine" style="margin-top:10px">Any connection upgrade and site-specific work is quoted after the survey.</p></div>`;
-    const before = u.nowCostYear / 6, base = m.baselineYear / 6, after = m.billAfter2m, top = Math.max(before, base, after, 1);
-    h += `<div class="card"><h3>Your bill every 2 months</h3><div class="bars"><span>Today</span><div class="track"><i style="width:${before / top * 100}%"></i></div><b>${inr(before)}</b>${u.evUnitsYear || u.appUnitsYear ? `<span>With new loads, no solar</span><div class="track"><i style="width:${base / top * 100}%"></i></div><b>${inr(base)}</b>` : ''}<span>After solar</span><div class="track"><i class="after" style="width:${after / top * 100}%"></i></div><b>${inr(after)}</b></div><p class="fine">A year: ${inr(m.baselineYear)} without solar → ${inr(m.billAfterYear)} with it. ${m.residualBillYear < 1 ? `What’s left is the network charge of ₹${C.pricing.networkRateUpTo10Kw.toFixed(2)} per unit your panels make.` : `That includes ${inr(m.networkChargeYear)} a year in network charges and ${inr(m.residualBillYear)} of usage solar can’t cover.`} Assumes surplus units carry forward between bills.</p></div>`;
-    if (m.paybackYears !== null) h += `<div class="card"><h3>Paid back in about ${m.paybackYears.toFixed(1)} years</h3><p class="fine">Total saved by the end of each year, against what you pay.</p><div class="fig" id="payfig"><svg id="paysvg" role="img" aria-label="Cumulative savings by year compared with your cost of ${inr(m.netCost)}"></svg><div class="tip" id="paytip"></div></div><p class="fine" style="margin-top:8px">Uses today’s tariff and the same saving every year: no tariff rises, panel ageing or maintenance.</p></div>`;
-    h += `<div class="card"><div class="card-head"><h3>Roof space needed</h3><b class="nowrap">${num(roof.sqft)} sq ft</b></div><p class="fine" style="margin-top:6px">${roof.rows} ${roof.rows === 1 ? 'row' : 'rows'} × ${roof.cols} ${roof.cols === 1 ? 'column' : 'columns'}, ${roof.orientation} · ${roof.xM.toFixed(2)} × ${roof.yM.toFixed(2)} m with clearance and walkways. An engineer will check the available space at your site visit.</p>${roofPlan(roof, sol.panels)}<p class="fine" style="margin-top:10px">Illustration, not an installation drawing. Dashed spaces are unused.</p></div>`;
-    if (r.flags.length) h += `<h3 style="margin-top:22px">Worth knowing</h3><div class="flags">${r.flags.map(flagHtml).join('')}</div>`;
+    let h = head('Your solar plan', 'Based on the usage and additions you shared. We’ll confirm the system and price after a site visit. Download it as a PDF from the button below.');
+    // The same sheet as the printed report (report(), .p1-* CSS), scaled to the column by fitSheet()
+    h += `<div class="plan-sheet" id="sheet">${report(r)}</div>`;
     const phone = SET.contactPhone ? `<p>Or call <b class="nowrap">${esc(SET.contactPhone)}</b></p>` : '';
     if (!s.name.trim()) h += `<div class="card on"><h3>Whose plan is this? <span class="opt-l">(optional)</span></h3><p class="fine">Add a name and it’s printed on your savings report.</p><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar"></label></div>`;
     h += `<div class="cta"><div><h2>Ready to see it on your roof?</h2><p>Book a free site visit. We confirm the system and price, then handle the paperwork.</p>${phone}</div><button type="button" class="btn go" data-act="visit">Get a site visit</button></div>`;
-    h += `<div class="actions" style="margin-top:0"><button type="button" class="btn plain" data-act="back">Edit details</button><button type="button" class="btn plain" data-act="copy">Copy plan</button><button type="button" class="btn plain" data-act="print">Print or save PDF</button><span class="fine" id="copystatus" role="status"></span></div>`;
+    h += `<div class="actions" style="margin-top:0"><button type="button" class="btn plain" data-act="back" aria-label="Back to your usage, EVs and appliances">← Back</button><button type="button" class="btn go near" data-act="pdf">Download PDF</button></div>`; // Back, then Download right beside it
     h += `<details><summary>How we worked this out</summary><ul>
       <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : s.mode === 'units' ? 'the units you entered, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
       <li>Size: units a year ÷ ${num(C.sizingYield)} units per kW, rounded up to whole ${C.defaultPanelW} W panels, capped at ${maxPanels()} panels to stay within the ${C.systemCapKw} kW limit for the lowest network charge.</li>
@@ -453,10 +490,10 @@
     const bars = `<div class="p1-usage-bars${billRows.length ? '' : ' estimated'}">${sampleRows.slice(-6).map(b => `<div><i style="height:${Math.max(3, Math.round(b.units / maxBill * 18))}mm"></i><span>${esc(b.label)}</span></div>`).join('')}</div>`;
     const additions = r.extras.ev.map(e => {
       const bucket = C.ev[e.type].find(b => b.id === e.bucket) || C.ev[e.type][0];
-      const pick = s.ev[e.type].model >= 0 && bucket.catalogue[s.ev[e.type].model];
+      const mine = evOf(e.key || e.type), pick = mine.model >= 0 && bucket.catalogue[mine.model];
       const title = pick ? pick.name : bucket.label;
       const battery = bucket.typicalBatteryKwh ? `, ${bucket.typicalBatteryKwh} kWh battery` : '';
-      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW home charger</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
+      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW home charger${e.inBillsMonths ? ` / ${e.inBillsMonths} month${e.inBillsMonths === 1 ? '' : 's'} already in your bills` : ''}</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
     });
     if (u.appUnitsYear) additions.push(`<div class="p1-add"><span class="p1-add-icon">${IC.plug}</span><div><b>New appliances</b><span>Air conditioning, cooking or water heating</span></div><strong>+${num(u.appUnitsYear)}</strong></div>`);
     if (!additions.length) additions.push('<p class="p1-no-add">No new electric loads added.</p>');
@@ -497,43 +534,26 @@
     </div>`;
   }
 
-  /* ---------- payback chart ---------- */
-  let payRO = null;
-  function drawPayback(r) {
-    const svg = $('paysvg'); if (!svg) return;
-    const save1 = r.money.savingYear, cost = r.money.netCost, pb = r.money.paybackYears;
-    const N = Math.min(15, Math.max(6, Math.ceil(pb) + 3));
-    const draw = () => {
-      const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
-      const m = { l: 8, r: 8, t: 28, b: 26 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
-      const max = Math.max(N * save1, cost) * 1.06, y = v => m.t + ih - v / max * ih;
-      const slot = iw / N, bw = Math.max(6, slot - 2 * Math.max(2, slot * 0.18)), step = W < 520 ? 2 : 1;
-      let out = '';
-      for (let k = 1; k <= N; k++) {
-        const v = k * save1, x = m.l + (k - 1) * slot + (slot - bw) / 2, top = y(v), h = m.t + ih - top, rr = Math.min(4, bw / 2, h);
-        out += `<path class="${v >= cost - 0.5 ? 'pb1' : 'pb0'}" data-k="${k}" d="M${x},${m.t + ih}V${top + rr}Q${x},${top} ${x + rr},${top}H${x + bw - rr}Q${x + bw},${top} ${x + bw},${top + rr}V${m.t + ih}Z"/>`;
-        if (k % step === 0 || k === 1) out += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${W < 520 ? k : 'Yr ' + k}</text>`;
-      }
-      const cy = y(cost);
-      out += `<line x1="${m.l}" x2="${W - m.r}" y1="${cy}" y2="${cy}" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5"/>`;
-      out += `<text class="k" x="${m.l}" y="${cy - 8}">You pay ${inr(cost)}</text>`;
-      out += `<text class="k" x="${W - m.r}" y="${Math.max(16, y(N * save1) - 8)}" text-anchor="end">${inr(N * save1)} saved by year ${N}</text>`;
-      out += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" stroke="var(--line)"/>`;
-      // wide invisible hit targets
-      for (let k = 1; k <= N; k++) out += `<rect data-k="${k}" x="${m.l + (k - 1) * slot}" y="${m.t}" width="${slot}" height="${ih}" fill="transparent"/>`;
-      svg.innerHTML = out;
-    };
-    if (payRO) payRO.disconnect();
-    payRO = new ResizeObserver(draw); payRO.observe(svg);
-    const tip = $('paytip');
-    svg.onpointermove = e => {
-      const k = +(e.target.dataset && e.target.dataset.k); if (!k) { tip.style.opacity = 0; return; }
-      const box = svg.getBoundingClientRect(), v = k * save1;
-      tip.textContent = `Year ${k}: ${inr(v)} saved${v >= cost ? ' · paid back' : ''}`;
-      tip.style.left = Math.min(box.width - 80, Math.max(80, e.clientX - box.left)) + 'px';
-      tip.style.top = (e.clientY - box.top) + 'px'; tip.style.opacity = 1;
-    };
-    svg.onpointerleave = () => { tip.style.opacity = 0; };
+  /* ---------- plan sheet on screen: zoom the 210 mm page to the column ---------- */
+  let sheetRO = null;
+  function fitSheet() {
+    const wrap = $('sheet'), page = wrap && wrap.querySelector('.p1-page');
+    if (sheetRO) { sheetRO.disconnect(); sheetRO = null; }
+    if (!page) return;
+    const A4 = 210 * 96 / 25.4; // px
+    const fit = () => { page.style.zoom = Math.min(1.5, (wrap.clientWidth - 2) / A4).toFixed(3); }; // whole page visible, like a PDF preview
+    fit(); sheetRO = new ResizeObserver(fit); sheetRO.observe(wrap);
+  }
+
+  /* ---------- Download PDF: the same sheet as on screen, as an A4 PDF file (pdf.js) ---------- */
+  async function downloadPdf(btn) {
+    const { r } = compute(); if (!r || btn.disabled) return;
+    const label = btn.textContent, who = s.name.trim();
+    const file = 'Nexpod-Solar-Plan' + (who ? '-' + who.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') : '') + '.pdf';
+    btn.disabled = true; btn.textContent = 'Preparing PDF…';
+    try { await window.NexpodPdf.download(report(r), file, 'Nexpod Solar Plan' + (who ? ' - ' + who : ''), 'plan-sheet pdf-render'); }
+    catch { window.print(); } // a browser that won't draw the sheet: its print dialog can still save a PDF
+    finally { btn.disabled = false; btn.textContent = label; }
   }
 
   /* ---------- quote slip + phone bar ---------- */
@@ -556,7 +576,7 @@
   function live() {
     const r = slip();
     const ef = $('effect'); if (ef) ef.innerHTML = effectLine(r);
-    if (s.step === 5 && r) $('report').innerHTML = report(r); // keep the printable report in step (e.g. name typed on the plan)
+    if (s.step === 5 && r) { $('report').innerHTML = report(r); const sh = $('sheet'); if (sh) { sh.innerHTML = report(r); fitSheet(); } } // keep the report and the on-screen sheet in step (e.g. name typed on the plan)
     save();
   }
   function refreshUsage() {
@@ -565,8 +585,8 @@
     const { r } = compute();
     if (r) el.innerHTML = usageSection(r);
     else {
-      s.usageShown = false;
-      el.remove();
+      s.usageShown = s.futureShown = false;
+      el.remove(); $('future')?.remove();
       const next = $('screen').querySelector('[data-act="next"]');
       if (next) next.textContent = 'See my usage';
     }
@@ -574,13 +594,14 @@
 
   /* ---------- render ---------- */
   function render(scroll) {
-    $('rail').innerHTML = STEPS.map(({ id, name }) => `<li><button type="button" data-step="${id}" class="${id < s.step ? 'done' : ''}" ${id === s.step ? 'aria-current="step"' : ''} ${id > s.furthest ? 'disabled' : ''}><span>${name}</span></button></li>`).join('');
+    const cur = s.step === 5 ? 5 : 0;
+    $('rail').innerHTML = STEPS.map(({ id, name }) => `<li><button type="button" data-step="${id}" class="${id < cur ? 'done' : ''}" ${id === cur ? 'aria-current="step"' : ''} ${id > s.furthest && id !== cur ? 'disabled' : ''}><span>${name}</span></button></li>`).join('');
     const { r } = compute();
     let html;
     if (s.step > 0 && !r) s.step = 0;
     if (s.step === 5 && r) ensureShare(r);
+    if (s.step === 2) s.step = 0; // EVs & appliances live on the first page now
     if (s.step === 0) html = screen0();
-    else if (s.step === 2) html = screen2(r);
     else html = screen5(r);
     $('screen').innerHTML = html;
     syncBrowserUrl();
@@ -588,77 +609,68 @@
     const showReport = s.step === 5 && !!r;
     $('report').innerHTML = showReport ? report(r) : '';
     document.body.classList.toggle('has-report', showReport);
-    document.body.classList.toggle('plan-step', s.step === 5); // the estimate card shows on the final step only, in the right-hand column
-    if (s.step === 5 && r && r.money.paybackYears !== null) drawPayback(r);
+    // No estimate card on any step now: the Solar plan sheet carries every figure (CSS hides #slip without body.plan-step)
+    if (s.step === 5 && r) fitSheet();
     animate();
     if (scroll) $('screen').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
   const showErr = msg => { const e = $('err'); if (e) e.textContent = msg; };
 
   function go(to) {
+    if (to === 2) return showFuture();
     s.step = to; s.furthest = Math.max(s.furthest, to);
-    if (to === 2) anim = { kind: 'screen' };
     render(true);
   }
-
-  function summary(r) {
-    const m = r.money, sol = r.solar, i = r.inverter;
-    const lines = [
-      'Nexpod solar plan (estimate, subject to site survey)',
-      ...(s.name ? [`For: ${s.name}${s.mode === 'bills' && s.service ? ' · Service no. ' + s.service : ''}`] : []),
-      `System: ${sol.kwp.toFixed(1)} kWp, ${sol.panels} × ${sol.panelW} W ${sol.panelType} panels, ${i.brand} ${i.kw} kW ${i.phase}-phase inverter`,
-      `Units to cover: ${num(r.usage.totalUnitsYear)} a year (today ${num(r.usage.nowUnitsYear)})`,
-      `Cost: ${inr(m.price)} − subsidy ${inr(m.subsidy)} = ${inr(m.netCost)}`,
-      `Bill every 2 months: ${inr(m.baselineYear / 6)} without solar → ${inr(m.billAfter2m)} with solar`,
-      `Saving: ${inr(m.savingYear)} a year · payback ${m.paybackYears === null ? '—' : m.paybackYears.toFixed(1) + ' years'}`,
-      `Roof: ${r.roof.sqft} sq ft, ${r.roof.rows} × ${r.roof.cols} ${r.roof.orientation}`
-    ];
-    r.flags.forEach(f => { const [, t, d] = flagParts(f); lines.push('Note: ' + (t || d.replace(/<[^>]+>/g, ''))); });
-    lines.push(`Rates version ${r.configVersion}`);
-    return lines.join('\n');
+  // EVs & appliances: shown below the usage on the first page, then scrolled to
+  function showFuture() {
+    const opening = !s.futureShown;
+    s.step = 0; s.usageShown = true; s.futureShown = true; s.furthest = Math.max(s.furthest, 2);
+    if (opening) anim = { kind: 'screen' };
+    render();
+    $('future')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !$('screen').contains(b) && !$('rail').contains(b)) return;
     try {
-      if (b.dataset.mode) { if (s.mode !== b.dataset.mode) s.usageShown = false; s.mode = b.dataset.mode; render(); return; }
-      if (b.dataset.step !== undefined) { const to = +b.dataset.step; if (to > s.step) validate(s.step); if (to <= s.furthest) go(to); return; }
+      if (b.dataset.mode) { if (s.mode !== b.dataset.mode) s.usageShown = s.futureShown = false; s.mode = b.dataset.mode; render(); return; }
+      if (b.dataset.step !== undefined) { const to = +b.dataset.step; if (to > s.step) { validate(s.step); if (to === 5 && s.step === 0) validate(2); } if (to <= s.furthest) go(to); return; }
       // picture pickers
       if (b.dataset.pk === 'ac') { const i = +b.dataset.cat; if (!s.ac[i]) s.ac[i] = 1; render(); return; }
       if (b.dataset.pk) { const u = uiOf(b.dataset.pk), i = +b.dataset.cat; u.cat = u.cat === i ? null : i; if (u.cat !== null) anim = { kind: 'gallery', key: b.dataset.pk }; render(); return; }
       if (b.dataset.pkPick) { pressThen(b, () => pickModel(b.dataset.pkPick, +b.dataset.cat, +b.dataset.model)); return; }
-      if (b.dataset.pkChange) { const k = b.dataset.pkChange; Object.assign(uiOf(k), { edit: true, cat: k === 'car' || k === 'bike' ? null : 0 }); anim = { kind: 'gallery', key: k }; render(); return; }
+      if (b.dataset.pkChange) { const k = b.dataset.pkChange; Object.assign(uiOf(k), { edit: true, cat: evT(k) === 'car' || evT(k) === 'bike' ? null : 0 }); anim = { kind: 'gallery', key: k }; render(); return; }
       if (b.dataset.pkKeep) { uiOf(b.dataset.pkKeep).edit = false; anim = { kind: 'chosen', key: b.dataset.pkKeep }; render(); return; }
       if (b.dataset.pkClear) {
         const k = b.dataset.pkClear, u = uiOf(k), ci = b.dataset.cat === undefined ? null : +b.dataset.cat;
         if (k === 'ac') { if (ci !== null) s.ac[ci] = 0; }
-        else if (k === 'car' || k === 'bike') {
-          if (ci === null || s.ev[k].on && s.ev[k].size === ci && u.edit) s.ev[k].on = false;
+        else if (evT(k) === 'car' || evT(k) === 'bike') {
+          if (ci === null || evOf(k).on && evOf(k).size === ci && u.edit) evOf(k).on = false;
         } else if (k === 'heat') s.geyser = false;
         Object.assign(u, { cat: null, edit: false }); render(); return;
       }
-      if (b.dataset.kmset) { const t = b.dataset.kmset; s.ev[t].km = +b.dataset.v; syncKm(t); showErr(''); live(); return; }
+      if (b.dataset.kmset) { const t = b.dataset.kmset; evOf(t).km = +b.dataset.v; syncKm(t); showErr(''); live(); return; }
       if (b.dataset.ind) { const choice = +b.dataset.ind; s.induction = s.induction === choice ? 0 : choice; render(); return; }
       if (b.dataset.indClear !== undefined) { s.induction = 0; render(); return; }
       if (b.dataset.ac !== undefined) { const i = +b.dataset.ac; s.ac[i] = Math.max(0, Math.min(10, s.ac[i] + +b.dataset.d)); render(); return; }
+      if (b.dataset.geyser !== undefined) { s.geyser = b.dataset.geyser === '1'; render(); return; }
+      if (b.dataset.evanother !== undefined) { s.evAnother = !s.evAnother; showErr(''); render(); return; }
+      if (b.dataset.evplan) { s.evPlan = b.dataset.evplan; showErr(''); render(); return; }
       const a = b.dataset.act;
       if (a === 'next') {
         validate(s.step);
         if (s.step === 0 && !s.usageShown) {
           s.usageShown = true; render();
           $('usage-summary')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-        } else go(s.step === 0 ? 2 : 5);
+        } else if (s.step === 0 && !s.futureShown) showFuture();
+        else { validate(2); go(5); }
       }
-      else if (a === 'back') { s.step = s.step === 2 ? 0 : 2; render(true); }
-      else if (a === 'clearbills') { clearBills(); s.usageShown = false; showErr(''); render(); }
+      else if (a === 'back') showFuture();
+      else if (a === 'clearbills') { clearBills(); s.usageShown = s.futureShown = false; showErr(''); render(); }
       else if (a === 'fetchbills') { showErr(''); fetchBills(); }
       else if (a === 'visit') openLead();
-      else if (a === 'print') window.print();
-      else if (a === 'copy') {
-        const { r } = compute();
-        navigator.clipboard.writeText(summary(r)).then(() => { $('copystatus').textContent = 'Plan copied.'; }, () => { $('copystatus').textContent = 'Copy isn’t available in this browser.'; });
-      }
+      else if (a === 'pdf') downloadPdf(b);
     } catch (err) { showErr(err.message); }
   });
 
@@ -689,7 +701,7 @@
       x.setAttribute('aria-invalid', String(s.phone.length > 0 && !/^[6-9]\d{9}$/.test(s.phone)));
       showErr('');
     } else if (x.dataset.km || x.dataset.kmr) {
-      const t = x.dataset.km || x.dataset.kmr, ok = (s.ev[t].km = x.value === '' ? NaN : +x.value) >= C.ev.minKm && s.ev[t].km <= C.ev.maxKm;
+      const t = x.dataset.km || x.dataset.kmr, ok = (evOf(t).km = x.value === '' ? NaN : +x.value) >= C.ev.minKm && evOf(t).km <= C.ev.maxKm;
       showErr(ok ? '' : `Daily driving must be between ${C.ev.minKm} and ${C.ev.maxKm} km.`);
       syncKm(t);
     }
@@ -700,6 +712,7 @@
   document.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'fetchconsent') lookup.consent = x.checked;
+    if (x.id === 'evsince') { s.evSince = x.value; const note = $('evsince-note'); if (note) note.textContent = evSinceNote(evMonthsInBills()); showErr(''); live(); }
   });
 
   // Sharing saves an anonymous plan. Contact details are submitted only with a site-visit request.
@@ -800,6 +813,15 @@
     });
   }
 
+  // Sub total under the bills table (engine billTotals, the same sums the plan scales to a year):
+  // units and amounts added up (* = an amount worked out from the tariff), the highest max demand, and the average per bill.
+  function billFoot(rows) {
+    const t = E.billTotals(rows.map(x => ({ units: +x.b.units, amount: numOrNull(x.b.amount), maxDemandKw: numOrNull(x.b.demand) })), C);
+    if (!t.count) return '';
+    let f = `<tfoot><tr class="bill-sub"><th scope="row">Sub total <span class="rd-tag">${plural(t.count, 'bill', 'bills')}</span></th><td class="n">${num(t.units)}</td><td class="n">${inr(t.amount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n">${t.maxDemandKw !== null ? `${t.maxDemandKw.toFixed(2)} kW <small>highest</small>` : '—'}</td></tr>`;
+    if (t.count > 1) f += `<tr class="bill-avg"><th scope="row">Average per bill</th><td class="n">${num(t.avgUnits)}</td><td class="n">${inr(t.avgAmount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n"></td></tr>`;
+    return f + '</tfoot>';
+  }
   // Read-only summary of what the backend read. To change a figure, the customer removes or replaces a file.
   function readCard() {
     const rows = s.bills.map((b, i) => ({ b, i })).filter(x => x.b.units !== '');
@@ -815,7 +837,7 @@
     h += `<dl class="rd-who">${item('Name', s.name)}${item(svc.length > 1 ? 'Service numbers' : 'Service number', svc.length > 1 ? svc.join(', ') : s.service, true)}${item('Sanctioned load', s.conn.sanctioned && `${s.conn.sanctioned} kW`)}${item('Phase', s.conn.phase && (s.conn.phase === 'three' ? '3 phase' : 'Single phase'))}${item('Solar RTS', s.conn.rts ? 'Yes' : 'No')}</dl>`;
     if (svc.length > 1) h += '<div class="notice warn">These bills appear to belong to more than one connection. Please try the lookup again.</div>';
     up.warnings.forEach(w => { h += `<div class="notice warn">${esc(w)}</div>`; });
-    h += `<div class="scroll"><table class="bills"><thead><tr><th>Bill</th><th class="n">Units</th><th class="n">Amount</th><th class="n">Max demand</th></tr></thead><tbody>${rows.map((x, k) => `<tr><td>${x.b.date ? month(x.b.date) : `Bill ${k + 1}`}${rows.length > 1 && k === 0 ? ' <span class="rd-tag">oldest</span>' : rows.length > 1 && k === rows.length - 1 ? ' <span class="rd-tag">latest</span>' : ''}</td><td class="n">${num(+x.b.units)}</td><td class="n">${amt(x.b)}</td><td class="n">${x.b.demand !== '' ? `${(+x.b.demand).toFixed(2)} kW` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    h += `<div class="scroll"><table class="bills"><thead><tr><th>Bill</th><th class="n">Units</th><th class="n">Amount</th><th class="n">Max demand</th></tr></thead><tbody>${rows.map((x, k) => `<tr><td>${x.b.date ? month(x.b.date) : `Bill ${k + 1}`}${rows.length > 1 && k === 0 ? ' <span class="rd-tag">oldest</span>' : rows.length > 1 && k === rows.length - 1 ? ' <span class="rd-tag">latest</span>' : ''}</td><td class="n">${num(+x.b.units)}</td><td class="n">${amt(x.b)}</td><td class="n">${x.b.demand !== '' ? `${(+x.b.demand).toFixed(2)} kW` : '—'}</td></tr>`).join('')}</tbody>${billFoot(rows)}</table></div>`;
     const notes = [];
     if (rows.some(x => x.b.amount === '')) notes.push('* Not found on the bill, so worked out from the TNEB tariff.');
     if (missing.length) notes.push(`We couldn’t find ${missing.join(', ')} on your bills. That’s fine: we check ${missing.length === 1 ? 'it' : 'them'} at the site visit.`);

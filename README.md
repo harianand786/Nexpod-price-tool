@@ -26,7 +26,7 @@ The customer retrieves recent bills with their TNPDCL service number and registe
 ```bash
 npm install       # also copies GSAP into src/vendor/
 npm run dev       # local server for src/ at http://localhost:5173, reloads on save
-npm test          # 26 tests: engine acceptance rows, report figures, bill text layouts
+npm test          # engine acceptance rows and report figures
 npm run build     # writes dist/nexpod-solar-calculator.html
 ```
 

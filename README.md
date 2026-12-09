@@ -17,9 +17,8 @@ The customer retrieves recent bills with their TNPDCL service number and registe
 | `src/vendor/gsap/` | GSAP 3.15.1 and its ScrollTo plugin (free under GSAP's standard licence), copied by `npm install`. Animates the vehicle and appliance pickers. Without it, or when the visitor asks for reduced motion, the pickers work without animation. |
 | `src/app.js` | The user interface and the printed report. It only collects inputs and shows the engine's results. |
 | `src/api.js` | Calls to the backend endpoints (`/api/bills/fetch`, `/api/plan/share`, `/api/leads`). |
-| `backend/billparse.js` | Optional helper for the backend, not loaded by the page. It turns the text of a bill PDF into bill figures (Consumption, Bill Amount, Max Dmd, service number, name, sanctioned load, phase, Solar RTS). Pure functions, tested in Node. A Node backend can use it after extracting the PDF text. |
 | `src/index.html`, `src/styles.css`, `src/assets/` | The page, SVG silhouettes, the Nexpod logo and favicon, plus the **settings block** the website team fills in. |
-| `tests/` | `engine.test.js`: every acceptance row from the spec, plus the report figures. `billparse.test.js`: bill text layouts for `backend/billparse.js`. |
+| `tests/` | `engine.test.js`: engine acceptance rows and report figures. |
 | `dist/nexpod-solar-calculator.html`, `dist/plan.html` | Self-contained calculator and shared-plan pages produced by `npm run build`. Publish both in the same directory. |
 
 ## Run and test
@@ -27,7 +26,7 @@ The customer retrieves recent bills with their TNPDCL service number and registe
 ```bash
 npm install       # also copies GSAP into src/vendor/
 npm run dev       # local server for src/ at http://localhost:5173, reloads on save
-npm test          # 26 tests: engine acceptance rows, report figures, bill text layouts
+npm test          # engine acceptance rows and report figures
 npm run build     # writes dist/nexpod-solar-calculator.html
 ```
 

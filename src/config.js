@@ -41,21 +41,21 @@
       bike: [
         { id: '2W-S', label: 'Entry scooter', short: 'Entry', blurb: 'Short city trips', models: 'iQube 2.2 · Chetak C2501 · Vida VX2 2.2 · Ola S1 X 2', whKm: 31, advertisedWhKm: 21, chargerKw: 0.75,
           catalogue: [
-            { name: 'Bajaj Chetak', image: 'assets/ev/bajaj-chetak.jpg', credit: { by: 'Gpkp', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Bajaj_Chetak_electric_scooters_(2026)_05.jpg' } },
+            { name: 'Bajaj Chetak' },
             { name: 'TVS iQube' },
             { name: 'Ola S1 X' },
-            { name: 'Hero Vida VX2', image: 'assets/ev/hero-vida-vx2.jpg', credit: { by: '802xr', licence: 'CC BY 4.0', url: 'https://commons.wikimedia.org/wiki/File:Hero_Vida_VX2_Go.jpg' } }
+            { name: 'Hero Vida VX2' }
           ] },
         { id: '2W-M', label: 'Family scooter', short: 'Family', blurb: 'Everyday family rides', models: 'Rizta · Ather 450X · iQube 3.5 · Chetak 3.5 · Vida VX2 3.4', whKm: 32, advertisedWhKm: 23, chargerKw: 0.9,
           catalogue: [
-            { name: 'Suzuki e-Access', image: 'assets/ev/suzuki-e-access.jpg', credit: { by: 'Kntc', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Suzuki_E-Access_2026.jpg' } },
+            { name: 'Suzuki e-Access' },
             { name: 'Ather Rizta' },
             { name: 'Honda Activa e:' },
             { name: 'Ather 450X' }
           ] },
         { id: '2W-L', label: 'Long-range scooter or bike', short: 'Long-range', blurb: 'Longer daily rides', models: 'Ola S1 Pro · iQube ST · Revolt RV400 · Ultraviolette F77', whKm: 31, advertisedWhKm: 22, chargerKw: 1,
           catalogue: [
-            { name: 'Ola S1 Pro', image: 'assets/ev/ola-s1-pro.jpg', credit: { by: 'SnapMeUp', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:OLA_S1_Pro_Gen_1_Electric_Scooter.jpg' } },
+            { name: 'Ola S1 Pro' },
             { name: 'Revolt RV400' },
             { name: 'Ultraviolette F77' },
             { name: 'TVS iQube ST' }
@@ -64,24 +64,24 @@
       car: [
         { id: '4W-S', label: 'Compact car', short: 'Compact', blurb: 'Small city car', models: 'MG Comet · Tata Tiago EV', whKm: 109, advertisedWhKm: 76, chargerKw: 3.3, typicalBatteryKwh: 20,
           catalogue: [
-            { name: 'Tata Tiago EV', image: 'assets/ev/tata-tiago-ev.jpg', credit: { by: 'DriveSpark', licence: 'CC BY 3.0', url: 'https://commons.wikimedia.org/wiki/File:2022_Tata_Tiago_EV_IB_XZ%2B_Tech_LR_front_view.png' } },
+            { name: 'Tata Tiago EV' },
             { name: 'MG Comet EV' },
             { name: 'Tata Tigor EV' }
           ] },
         { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Punch EV · Nexon EV · Windsor · Creta 42 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 7.2, typicalBatteryKwh: 40,
           catalogue: [
-            { name: 'Tata Nexon EV', image: 'assets/ev/tata-nexon-ev.jpg', credit: { by: 'DriveSpark', licence: 'CC BY 3.0', url: 'https://commons.wikimedia.org/wiki/File:2020_Tata_Nexon_EV_(India)_front_view.png' } },
-            { name: 'Tata Punch EV', image: 'assets/ev/tata-punch-ev.jpg', credit: { by: 'VideshiBhaktNRI', licence: 'CC0', url: 'https://commons.wikimedia.org/wiki/File:Tata_punch.ev.jpg' } },
-            { name: 'Hyundai Creta Electric', image: 'assets/ev/hyundai-creta-electric.jpg', credit: { by: 'Avante2025', licence: 'CC BY 4.0', url: 'https://commons.wikimedia.org/wiki/File:Hyundai_Creta_Electric_SU2_EV_PE.jpg' } },
-            { name: 'MG ZS EV', image: 'assets/ev/mg-zs-ev.jpg', credit: { by: 'Alexander Migl', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:MG_ZS_EV_Facelift_1X7A5867.jpg' } },
+            { name: 'Tata Nexon EV' },
+            { name: 'Tata Punch EV' },
+            { name: 'Hyundai Creta Electric' },
+            { name: 'MG ZS EV' },
             { name: 'MG Windsor EV' }
           ] },
         { id: '4W-L', label: 'Long-range car', short: 'Long-range', blurb: 'Big battery, longer trips', models: 'Curvv EV 55 · Creta 51.4 · BE 6 · XEV 9e · Atto 3', whKm: 155, advertisedWhKm: 113, chargerKw: 7.2, optionalChargerKw: 11, typicalBatteryKwh: 58,
           catalogue: [
-            { name: 'Tata Curvv EV', image: 'assets/ev/tata-curvv-ev.jpg', credit: { by: 'VideshiBhaktNRI', licence: 'CC0', url: 'https://commons.wikimedia.org/wiki/File:Tata_Curvv.EV.jpg' } },
-            { name: 'Mahindra XEV 9e', image: 'assets/ev/mahindra-xev-9e.jpg', credit: { by: 'Cppfront', licence: 'CC0', url: 'https://commons.wikimedia.org/wiki/File:Mahindra_XEV_9E.jpg' } },
-            { name: 'Mahindra BE 6', image: 'assets/ev/mahindra-be-6.jpg', credit: { by: 'SerChevalerie', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Mahindra_BE_6_Batman_Edition.jpg' } },
-            { name: 'BYD Atto 3', image: 'assets/ev/byd-atto-3.jpg', credit: { by: 'Alexander Migl', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:BYD_Atto_3_1X7A6495.jpg' } }
+            { name: 'Tata Curvv EV' },
+            { name: 'Mahindra XEV 9e' },
+            { name: 'Mahindra BE 6' },
+            { name: 'BYD Atto 3' }
           ] }
       ],
       drivingBuffer: 1.1,
@@ -110,18 +110,9 @@
         { id: 'half', label: 'Half my cooking', kwh: 700 },
         { id: 'all', label: 'All my cooking', kwh: 974 }
       ],
-      // Pictures customers choose from (they don't change the sums). Add your own: see README, "Pictures".
-      acTypes: [
-        { name: 'Split AC', image: 'assets/appliances/split-ac.jpg', credit: { by: 'Dinkun Chen', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Panasonic_AIR_CONDITIONER_INDOOR_UNIT_CS-C10KJ2_(2).jpg' } },
-        { name: 'Window AC', image: 'assets/appliances/window-ac.jpg', credit: { by: 'Kskhh', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Wall_mount_air_conditioner.jpg' } }
-      ],
-      inductionTypes: [
-        { name: 'Induction cooktop', image: 'assets/appliances/induction-cooktop.jpg', credit: { by: 'Qurren', licence: 'CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Eupa_TSI-IH1880.jpg' } },
-        { name: 'Built-in induction hob', image: 'assets/appliances/induction-hob.jpg', credit: { by: 'Erik1980 at Dutch Wikipedia', licence: 'CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Kookplaat_inductie.JPG' } },
-        { name: 'Two-burner cooktop' }
-      ],
+      // Geyser names shown below their silhouettes (the names do not change the sums).
       heaterTypes: [
-        { name: 'Storage geyser', image: 'assets/appliances/water-heater.jpg', credit: { by: 'DryPot', licence: 'CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Japanese_Electric_Water_Heater.jpg' } },
+        { name: 'Storage geyser' },
         { name: 'Instant geyser' }
       ],
       geyserKwh: 480,
@@ -165,6 +156,13 @@
       subsidyThirdKwRate: 18000, // for the 3rd kW (pro-rata)
       networkRateUpTo10Kw: 0.32,
       networkRateAbove10Kw: 1.2
+    },
+
+    // Customer-plan copy and optional quoted items from Nexpod's PDF template.
+    report: {
+      freeMaintenanceYears: 1,
+      microInverterBrand: 'Hoymiles',
+      microInverterAddOn: 15100
     },
 
     // Report extras — NOT in the Build Spec. Used only for the printed savings report.

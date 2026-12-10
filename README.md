@@ -6,7 +6,7 @@ The default path asks for the TNPDCL service number and its registered mobile nu
 
 A three-step rooftop solar pricing tool for Tamil Nadu homes (LA1A, on-grid, no battery). It is built from the *TN Solar Calculator — Build Spec* (2 Dec 2026) and the earlier prototype, and styled after nexpodenergy.com (logo, Inter, lime accent) in a light cream theme (white input fields).
 
-The customer retrieves recent bills with their TNPDCL service number and registered mobile number, or enters their usual bill amount or units. Then they add any planned EV or appliances. The calculator uses the phase found on a bill when available and estimates roof area needed; an engineer checks the actual roof at the site visit. Customers get back the system size, panels, inverter, price, subsidy, net cost, bill after solar, yearly saving, payback, roof area and layout, plus any warning flags. "Download PDF" saves the same single-page A4 savings report shown on the Solar plan screen as a PDF file (src/pdf.js, no library; the PDF is an image of the page). Printing the page (Ctrl+P) still prints that report based on Nexpod's compact customer-plan template. It has the logo, the name, service number and date, a green savings banner, and seven numbered sections arranged in three bordered blocks. The report shows actual bill bars when bills were retrieved, or one clearly labelled typical bar for an amount/units estimate.
+The customer retrieves recent bills with their TNPDCL service number and registered mobile number, or enters their usual bill amount or units. Then they add any planned EV or appliances. The calculator uses the phase found on a bill when available and estimates roof area needed; an engineer checks the actual roof at the site visit. Customers get back the system size, panels, inverter, price, subsidy, net cost, bill after solar, yearly saving, payback, roof area and layout, plus any warning flags. "Download PDF" saves the same single-page A4 savings report shown on the Solar plan screen as a PDF file (src/pdf.js, no library; the PDF is an image of the page). "Share PDF" opens the phone's own share sheet (Web Share API: WhatsApp, Gmail, Drive and so on) with that PDF attached and a link to the plan in the message; the link works for 15 days. Browsers without a share sheet download the PDF and copy the link instead. A round WhatsApp button (bottom right, every screen) opens a chat with Nexpod with a short message already typed. Printing the page (Ctrl+P) still prints that report based on Nexpod's compact customer-plan template. It has the logo, the name, service number and date, a green savings banner, and seven numbered sections arranged in three bordered blocks. The report shows actual bill bars when bills were retrieved, or one clearly labelled typical bar for an amount/units estimate.
 
 ## Files
 
@@ -37,20 +37,22 @@ Open the calculator through a web server (`npm run dev`, or XAMPP at `http://loc
 1. Set `window.NEXPOD_SETTINGS.apiBaseUrl` in `src/index.html` before building:
    - `apiBaseUrl`: the backend. Bill retrieval uses `POST /api/bills/fetch` and site-visit requests use `POST /api/leads`. If the backend is on another origin, it must allow this page's origin (CORS). Without it, customers can use the amount or units path.
    - `whatsappNumber` / `contactPhone`: set to the website's own number (+91 98402-17047). With no backend, a site-visit request opens WhatsApp with the customer's plan typed in.
+   - `whatsappChatNumber`: the number the round WhatsApp chat button opens (currently 91 63794 45002). Leave it empty to hide the button.
+   - `shareLinkDays`: how long a shared plan link works (15). The calculator sends it as `expiresInDays` with `POST /api/plan/share` and refuses to open a link older than that (from the plan's `createdAt`, or `expiresAt` if the backend sends one). **The backend should also stop serving the plan after that** (`GET /api/leads/shared/:code` returns 404 or 410), because the browser check alone can be bypassed.
 2. Either host the `src/` folder as is (for example at `/solar-calculator/`), or publish both HTML files from `dist/` in the same directory. The final page creates a share link on the calculator URL through `POST /api/plan/share`; refreshing it reloads the saved result in the calculator. `plan.html` forwards older links. PDF download opens directly. A site-visit request still requires contact consent.
 3. The backend should `require('./engine.js')` and `require('./config.js')`, so the quote a customer sees and the quote you store always match. Every result carries `configVersion`.
 
 ## Future energy needs (step 2)
 
-EVs and appliances share one scrollable page. Size choices use silhouettes, and model choices show names only:
+EVs and appliances share one scrollable page. EV size cards show a silhouette, example models and the battery range; one tap picks the size (there is no separate model list):
 
-- **Step 1, connection and usage.** Find bills with a service number and registered mobile, or enter a typical bill amount or units. The yearly usage summary appears below on the same page.
-- **Step 2, future energy needs.** Choose EV sizes and names, then scroll to air conditioners, induction stoves and water heaters. All additions are optional.
+- **Step 1, connection and usage.** Find bills with a service number and registered mobile, or enter a typical bill amount or units. With bills, "What we read from your bills" lists them with a sub total. In every mode the EV and appliance questions are on the same page below, with one "Build my solar plan" button.
+- **Step 2, future energy needs.** Choose EV sizes, then scroll to air conditioners (tap a size card once per AC), induction stoves (Yes / No, then how much cooking moves over) and water heaters (Yes / No, then how many). All additions are optional.
 - **Step 3, solar plan.** See the system estimate, savings, roof space needed, and site visit option.
 
-The model name identifies the choice. The size and usage inputs determine the calculations; the EV and appliance silhouettes are presentation only.
+The size and the km a day determine the calculations; the EV and appliance silhouettes are presentation only.
 
-Model names live in `src/config.js`. The car silhouettes are in `src/assets/ev/car-silhouettes.png`, ordered long-range, mid-size, compact from left to right. The scooter silhouettes are in `src/assets/ev/bike-silhouettes.png`, ordered long-range, family, entry from left to right. Appliance SVG silhouettes are drawn by `src/app.js`.
+Example models and battery ranges (`models`, `battery` on each `config.ev` size) live in `src/config.js`. Cars: up to 35 kWh / 35 to 50 kWh / over 50 kWh. Scooters: up to 2.5 kWh / 2.5 to 4 kWh / over 4 kWh. The car silhouettes are in `src/assets/ev/car-silhouettes.png`, ordered long-range, mid-size, compact from left to right. The scooter silhouettes are in `src/assets/ev/bike-silhouettes.png`, ordered long-range, family, entry from left to right. Appliance SVG silhouettes are drawn by `src/app.js`.
 
 ## Privacy
 

@@ -97,16 +97,20 @@ window.NexpodPdf = (() => {
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  // html: the sheet (report(r)); wrapClass: classes that style it like the screen sheet.
-  async function download(html, filename, title, wrapClass) {
+  // html: the sheet (report(r)); wrapClass: classes that style it like the screen sheet. Returns the PDF as a Blob
+  // (Share PDF hands it to the phone's share sheet; Download PDF saves it).
+  async function build(html, title, wrapClass) {
     const canvas = await toCanvas(html, wrapClass);
     const blob = await new Promise((ok, fail) => canvas.toBlob(b => b ? ok(b) : fail(new Error('The sheet could not be saved.')), 'image/jpeg', 0.92));
-    const pdf = pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()), canvas.width, canvas.height, title);
+    return pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()), canvas.width, canvas.height, title);
+  }
+  function save(pdf, filename) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(pdf); a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+  async function download(html, filename, title, wrapClass) { save(await build(html, title, wrapClass), filename); }
 
-  return { download, pdfFromJpeg };
+  return { build, save, download, pdfFromJpeg };
 })();

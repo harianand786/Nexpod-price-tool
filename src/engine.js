@@ -159,7 +159,7 @@
   function extraKw(kwhYear, cfg) { return Math.round(kwhYear / cfg.sizingYield * 10) / 10; }
   function extraW(kwhYear, cfg) { return Math.round(kwhYear / cfg.sizingYield * 100) * 10; }
 
-  // §5 Appliance energy, kWh/yr. app: {ac:{'1T':n,...}|[n,n,n], induction:id|index, geyser:bool}
+  // §5 Appliance energy, kWh/yr. app: {ac:{'1T':n,...}|[n,n,n], induction:id|index, geyser:count (true = 1)}
   function applianceEnergy(app, cfg) {
     app = app || {};
     var a = cfg.appliances, ac = 0, induction = 0, geyser = 0;
@@ -171,7 +171,7 @@
       var ind = typeof app.induction === 'number' ? a.induction[app.induction] : a.induction.filter(function (x) { return x.id === app.induction; })[0];
       induction = ind ? ind.kwh : 0;
     }
-    if (app.geyser) geyser = a.geyserKwh;
+    if (app.geyser) geyser = a.geyserKwh * (app.geyser === true ? 1 : Math.max(0, +app.geyser || 0));
     return { ac: ac, induction: induction, geyser: geyser, total: ac + induction + geyser };
   }
 

@@ -17,7 +17,9 @@
   window.NEXPOD_SETTINGS = {
     apiBaseUrl: 'http://localhost:4000',
     contactPhone: '+91 98402-17047',  // same number as nexpodenergy.com; shown beside the site-visit button
-    whatsappNumber: '919840217047',   // same as the website's WhatsApp widget
+    whatsappNumber: '919840217047',   // same as the website's WhatsApp widget; site-visit requests go here without a backend
+    whatsappChatNumber: '916379445002', // the round WhatsApp button (bottom right) opens a chat with this number
+    shareLinkDays: 15,                // Share PDF links stop working after this many days (the backend should expire them too)
     homeUrl: 'https://nexpodenergy.com/'
   };
 </script>
@@ -58,10 +60,11 @@
   </footer>
 </main>
 <div id="report" class="report"></div>
+<a class="wa-float" id="wa" href="https://wa.me/916379445002" target="_blank" rel="noopener" aria-label="Chat with Nexpod on WhatsApp" title="Chat with us on WhatsApp" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16.04 3C8.86 3 3.03 8.82 3.03 16c0 2.29.6 4.53 1.74 6.5L3 29l6.68-1.75A12.97 12.97 0 0 0 16.04 29C23.2 29 29 23.18 29 16S23.2 3 16.04 3zm0 23.7c-2 0-3.95-.54-5.66-1.55l-.4-.24-3.97 1.04 1.06-3.87-.26-.4A10.66 10.66 0 0 1 5.35 16c0-5.9 4.8-10.7 10.7-10.7 5.89 0 10.67 4.8 10.67 10.7S21.94 26.7 16.04 26.7zm5.87-8.01c-.32-.16-1.9-.94-2.2-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.7.08-.32-.16-1.36-.5-2.58-1.6-.95-.85-1.6-1.9-1.78-2.22-.19-.32-.02-.5.14-.66.15-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.22.05-.4-.03-.56-.08-.16-.72-1.74-.99-2.38-.26-.62-.52-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.1-1.12 2.67s1.15 3.1 1.31 3.31c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.83.68.77.24 1.47.21 2.02.13.62-.09 1.9-.78 2.17-1.53.27-.75.27-1.4.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg></a>
 
 <dialog id="lead" aria-labelledby="leadtitle">
   <form id="leadform" novalidate>
-    <div class="row"><h2 id="leadtitle">Get a site visit</h2><button type="button" class="linkbtn" id="closelead">Close</button></div>
+    <div class="dlg-head"><h2 id="leadtitle">Contact us for a free site visit</h2><button type="button" class="pk-x dlg-x" id="closelead" aria-label="Close" title="Close">×</button></div>
     <p class="fine">An engineer checks your roof, wiring and shade, then confirms the system and price. Your plan is attached to the request.</p>
     <label class="f" for="lname">Your name<input type="text" id="lname" name="name" required maxlength="80" autocomplete="name"></label>
     <label class="f" for="lphone">Mobile number<input type="tel" id="lphone" name="phone" required inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel-national"></label>

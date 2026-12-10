@@ -35,54 +35,19 @@
     defaultDistrict: 'Coimbatore',
 
     // §3 EV buckets. whKm = real-world (sizing). advertisedWhKm is display-only.
-    // typicalBatteryKwh is NOT in the spec: added so the UI can show an approximate
-    // full-charge time. Confirm or remove before launch.
+    // models + battery are shown on the size cards (no model list any more). Battery
+    // ranges for scooters checked against Autocar India specs, Dec 2026.
+    // typicalBatteryKwh is NOT in the spec: kept for a full-charge time estimate.
     ev: {
       bike: [
-        { id: '2W-S', label: 'Entry scooter', short: 'Entry', blurb: 'Short city trips', models: 'iQube 2.2 · Chetak C2501 · Vida VX2 2.2 · Ola S1 X 2', whKm: 31, advertisedWhKm: 21, chargerKw: 0.75,
-          catalogue: [
-            { name: 'Bajaj Chetak' },
-            { name: 'TVS iQube' },
-            { name: 'Ola S1 X' },
-            { name: 'Hero Vida VX2' }
-          ] },
-        { id: '2W-M', label: 'Family scooter', short: 'Family', blurb: 'Everyday family rides', models: 'Rizta · Ather 450X · iQube 3.5 · Chetak 3.5 · Vida VX2 3.4', whKm: 32, advertisedWhKm: 23, chargerKw: 0.9,
-          catalogue: [
-            { name: 'Suzuki e-Access' },
-            { name: 'Ather Rizta' },
-            { name: 'Honda Activa e:' },
-            { name: 'Ather 450X' }
-          ] },
-        { id: '2W-L', label: 'Long-range scooter or bike', short: 'Long-range', blurb: 'Longer daily rides', models: 'Ola S1 Pro · iQube ST · Revolt RV400 · Ultraviolette F77', whKm: 31, advertisedWhKm: 22, chargerKw: 1,
-          catalogue: [
-            { name: 'Ola S1 Pro' },
-            { name: 'Revolt RV400' },
-            { name: 'Ultraviolette F77' },
-            { name: 'TVS iQube ST' }
-          ] }
+        { id: '2W-S', label: 'Entry scooter', short: 'Entry', blurb: 'Short city trips', models: 'TVS iQube 2.2, Bajaj Chetak C2501 and similar', battery: 'Up to 2.5 kWh', whKm: 31, advertisedWhKm: 21, chargerKw: 0.75 },
+        { id: '2W-M', label: 'Family scooter', short: 'Family', blurb: 'Everyday family rides', models: 'Ather Rizta, Honda Activa e: and similar', battery: '2.5 to 4 kWh', whKm: 32, advertisedWhKm: 23, chargerKw: 0.9 },
+        { id: '2W-L', label: 'Long-range scooter or bike', short: 'Long-range', blurb: 'Longer daily rides', models: 'TVS iQube 5.3, Ultraviolette F77 and similar', battery: 'Over 4 kWh', whKm: 31, advertisedWhKm: 22, chargerKw: 1 }
       ],
       car: [
-        { id: '4W-S', label: 'Compact car', short: 'Compact', blurb: 'Small city car', models: 'MG Comet · Tata Tiago EV', whKm: 109, advertisedWhKm: 76, chargerKw: 3.3, typicalBatteryKwh: 20,
-          catalogue: [
-            { name: 'Tata Tiago EV' },
-            { name: 'MG Comet EV' },
-            { name: 'Tata Tigor EV' }
-          ] },
-        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Punch EV · Nexon EV · Windsor · Creta 42 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 7.2, typicalBatteryKwh: 40,
-          catalogue: [
-            { name: 'Tata Nexon EV' },
-            { name: 'Tata Punch EV' },
-            { name: 'Hyundai Creta Electric' },
-            { name: 'MG ZS EV' },
-            { name: 'MG Windsor EV' }
-          ] },
-        { id: '4W-L', label: 'Long-range car', short: 'Long-range', blurb: 'Big battery, longer trips', models: 'Curvv EV 55 · Creta 51.4 · BE 6 · XEV 9e · Atto 3', whKm: 155, advertisedWhKm: 113, chargerKw: 7.2, optionalChargerKw: 11, typicalBatteryKwh: 58,
-          catalogue: [
-            { name: 'Tata Curvv EV' },
-            { name: 'Mahindra XEV 9e' },
-            { name: 'Mahindra BE 6' },
-            { name: 'BYD Atto 3' }
-          ] }
+        { id: '4W-S', label: 'Compact car', short: 'Compact', blurb: 'Small city car', models: 'Tata Tiago EV, MG Comet EV and similar', battery: 'Up to 35 kWh', whKm: 109, advertisedWhKm: 76, chargerKw: 3.3, typicalBatteryKwh: 20 },
+        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Tata Nexon EV, Hyundai Creta Electric and similar', battery: '35 to 50 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 7.2, typicalBatteryKwh: 40 },
+        { id: '4W-L', label: 'Long-range car', short: 'Long-range', blurb: 'Big battery, longer trips', models: 'Tata Curvv EV, Mahindra BE 6 and similar', battery: 'Over 50 kWh', whKm: 155, advertisedWhKm: 113, chargerKw: 7.2, optionalChargerKw: 11, typicalBatteryKwh: 58 }
       ],
       drivingBuffer: 1.1,
       chargingEfficiency: 0.9,

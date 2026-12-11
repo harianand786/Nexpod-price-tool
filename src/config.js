@@ -1,6 +1,6 @@
 /*
  * NexPoD Solar Calculator — reference data (versioned config).
- * Source: "TN Solar Calculator — Build Spec", 2 Dec 2026, Reference data §1–§8.
+ * Source: "Solar Pricing Engine Spec", 3 Dec 2026.
  * In production this object is served by the Config store (GET /api/catalog)
  * and every quote records `version`. Edit values here, never in engine.js.
  */
@@ -9,7 +9,7 @@
   else root.NEXPOD_CONFIG = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   return {
-    version: '2026-12-02',
+    version: '2026-12-03',
     effectiveFrom: '2026-05-10',
 
     // §1 TN LA1A tariff, net of subsidy, per 2-month bill. [upToUnits, rate if bill ≤ 500 units, rate if bill > 500 units]
@@ -46,7 +46,7 @@
       ],
       car: [
         { id: '4W-S', label: 'Compact car', short: 'Compact', blurb: 'Small city car', models: 'Tata Tiago EV, MG Comet EV and similar', battery: 'Up to 35 kWh', whKm: 109, advertisedWhKm: 76, chargerKw: 3.3, typicalBatteryKwh: 20 },
-        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Tata Nexon EV, Hyundai Creta Electric and similar', battery: '35 to 50 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 7.2, typicalBatteryKwh: 40 },
+        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Tata Nexon EV, Hyundai Creta Electric and similar', battery: '35 to 50 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 3.3, optionalChargerKw: 7.2, typicalBatteryKwh: 40 },
         { id: '4W-L', label: 'Long-range car', short: 'Long-range', blurb: 'Big battery, longer trips', models: 'Tata Curvv EV, Mahindra BE 6 and similar', battery: 'Over 50 kWh', whKm: 155, advertisedWhKm: 113, chargerKw: 7.2, optionalChargerKw: 11, typicalBatteryKwh: 58 }
       ],
       drivingBuffer: 1.1,
@@ -92,42 +92,52 @@
     },
     defaultPanelW: 600,
     systemCapKw: 10,
+    panelSizing: { 600: { minPanels: 5, capPanels: 16, maxOutFromPanels: 15 }, 700: { minPanels: 5, capPanels: 14, maxOutFromPanels: 13 } },
 
     // §6 Inverter lookup for 600 W panels: [maxPanels, inverterKw, phase]
     inverterLookup600: [
-      [4, 5, 'single'],
-      [5, 5, 'single'],
-      [6, 6, 'single'],
-      [7, 6.2, 'single'],
-      [8, 7, 'three'],
+      [7, 5, 'single'],
+      [8, 6, 'three'],
       [10, 8, 'three'],
       [16, 10, 'three']
     ],
-    // Deye on-grid catalogue for other panel sizes (rule: smallest ≥ kWp + 2, cap 10)
-    inverterCatalogue: {
-      single: [1.5, 2.2, 2.7, 3, 3.3, 3.6, 4, 4.2, 5, 5.2, 6, 6.2],
-      three: [4, 5, 6, 7, 8, 10, 12, 15]
-    },
-    inverterHeadroomKw: 2,
     inverterBrand: 'Deye',
 
     // §8 Prices and charges
     pricing: {
-      dcrMaxKw: 5,
-      dcrPricePerKw: 60000,
-      nonDcrPricePerKw: 40000,
+      basePrice: 75000,
+      plantPerKw: 41000,
+      dcrPremiumPerKw: 12000,
+      threePhasePremium: 34000,
+      subsidyMax: 78000,
+      subsidyForChoiceCap: 60000,
+      sizingLoadBufferPct: 0.1,
+      minPlantKw: 3,
+      longPaybackYears: 7,
+      tariffEscalationRate: 0.034,
+      stateSubsidyOn: true,
+      stateSubsidyFrom1Kw: 5000,
+      stateSubsidyFrom2Kw: 10000,
+      stateSubsidyFrom3Kw: 22000,
+      microGstRate: 0.05,
+      microMarkupRate: 0.05,
       subsidyFirstKwRate: 30000, // per kW, first 2 kW
       subsidyFirstKwCap: 2,
       subsidyThirdKwRate: 18000, // for the 3rd kW (pro-rata)
       networkRateUpTo10Kw: 0.32,
       networkRateAbove10Kw: 1.2
     },
+    inverterCost: [
+      { kw: 5, phase: 'single', deyeCost: 24328, hoymilesCost: 38000 },
+      { kw: 6, phase: 'three', deyeCost: 45189, hoymilesCost: 46500 },
+      { kw: 8, phase: 'three', deyeCost: 45934, hoymilesCost: 60500 },
+      { kw: 10, phase: 'three', deyeCost: 46680, hoymilesCost: 74500 }
+    ],
 
     // Customer-plan copy and optional quoted items from Nexpod's PDF template.
     report: {
       freeMaintenanceYears: 1,
       microInverterBrand: 'Hoymiles',
-      microInverterAddOn: 15100
     },
 
     // Report extras — NOT in the Build Spec. Used only for the printed savings report.

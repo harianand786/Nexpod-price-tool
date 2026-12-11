@@ -56,6 +56,22 @@ window.NexpodPdf = (() => {
     const holder = document.createElement('div');
     holder.className = wrapClass;
     holder.innerHTML = html;
+    // SVG foreignObject cannot reliably load relative/external image URLs.
+    // Embed the report logo before serializing so it appears in downloaded PDFs.
+    for (const image of holder.querySelectorAll('img')) {
+      const source = image.getAttribute('src') || '';
+      if (source.startsWith('data:')) continue;
+      const response = await fetch(new URL(source, document.baseURI));
+      if (!response.ok) throw new Error('The report logo could not be loaded.');
+      const blob = await response.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('The report logo could not be embedded.'));
+        reader.readAsDataURL(blob);
+      });
+      image.setAttribute('src', dataUrl);
+    }
     const xhtml = new XMLSerializer().serializeToString(holder); // well-formed: <img/>, escaped text
     const css = (await interCss()) + '\n' + pageCss();
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${A4.wPx}" height="${A4.hPx}"><foreignObject x="0" y="0" width="100%" height="100%">`

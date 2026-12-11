@@ -26,12 +26,12 @@ test('§2 units from amount', () => {
 
 const noBills = [
   // amount, unitsYr, panels, kWp, invKw, phase, net, after2m, saving, payback
-  [2500, 3329, 4, 2.4, 5, 'single', 76800, 183, 13901, 5.5],
-  [4000, 4311, 5, 3.0, 5, 'single', 102000, 229, 22626, 4.5],
-  [6000, 5503, 7, 4.2, 6.2, 'single', 174000, 321, 34077, 5.1],
-  [10000, 7626, 9, 5.4, 8, 'three', 216000, 412, 57527, 3.8],
-  [15000, 10223, 12, 7.2, 10, 'three', 288000, 550, 86703, 3.3],
-  [25000, 15418, 16, 9.6, 10, 'three', 384000, 1109, 143345, 2.7]
+  [2500, 3329, 5, 3.0, 5, 'single', 134000, 234, 13598, 9.9],
+  [4000, 4311, 6, 3.6, 5, 'single', 165800, 280, 22318, 7.4],
+  [6000, 5503, 7, 4.2, 5, 'single', 197600, 327, 34038, 5.8],
+  [10000, 7626, 10, 6.0, 8, 'three', 355000, 467, 57197, 6.2],
+  [15000, 10223, 13, 7.8, 10, 'three', 428800, 607, 86356, 5.0],
+  [25000, 15418, 16, 9.6, 10, 'three', 502600, 906, 144565, 3.5]
 ];
 
 for (const [amount, unitsYr, panels, kwp, invKw, phase, net, after2m, saving, payback] of noBills) {
@@ -63,56 +63,120 @@ test('pilot end-to-end — Dhaliyur with long-range SUV at 100 km', () => {
   near(r.usage.evUnitsYear, 6915, 1, 'EV kWh/yr');
   assert.equal(r.extras.evKw[0], 4.7);
   near(r.usage.totalUnitsYear, 12389, 1, 'total');
-  near(r.solar.kwpNeeded, 8.49, 0.005, 'kWp needed');
-  assert.equal(r.solar.panels, 15);
-  assert.equal(r.solar.kwp, 9.0);
+  near(r.solar.kwpNeeded, 9.334, 0.005, 'kWp needed');
+  assert.equal(r.solar.panels, 16);
+  assert.equal(r.solar.kwp, 9.6);
   assert.equal(r.solar.panelType, 'Non-DCR');
   assert.deepEqual([r.inverter.kw, r.inverter.phase], [10, 'three']);
   assert.ok(!r.flags.some(f => f.code === 'THREE_PHASE_NEEDED'));
-  near(r.money.price, 360000, 1, 'price');
+  near(r.money.price, 502600, 1, 'price');
   assert.equal(r.money.subsidy, 0);
   near(r.money.baselineYear, 115013, 1, 'baseline');
-  near(r.money.billAfter2m, 687, 1, 'bill after / 2 mo');
-  near(r.money.savingYear, 110892, 1, 'saving');
-  near(r.money.paybackYears, 3.2, 0.1, 'payback');
-  assert.equal(r.roof.sqft, 597);
-  assert.deepEqual([r.roof.rows, r.roof.cols, r.roof.orientation], [3, 5, 'landscape']);
-  near(r.roof.xM, 12.47, 0.005, 'roof x');
-  near(r.roof.yM, 4.44, 0.005, 'roof y');
+  near(r.money.billAfter2m, 748, 1, 'bill after / 2 mo');
+  near(r.money.savingYear, 110528, 1, 'saving');
+  near(r.money.paybackYears, 4.5, 0.1, 'payback');
+  assert.equal(r.roof.sqft, 613);
+  assert.deepEqual([r.roof.rows, r.roof.cols, r.roof.orientation], [2, 8, 'portrait']);
+  near(r.roof.xM, 10.212, 0.005, 'roof x');
+  near(r.roof.yM, 5.576, 0.005, 'roof y');
   const s = r.flags.find(f => f.code === 'SANCTIONED_LOAD_UP');
   assert.ok(s, 'sanctioned load flag');
   assert.equal(s.kw, 15);
-  // The spec's sample response says a 12.47 × 4.44 m rectangle "fits" 10 × 6 m. It does not; the geometry rule wins.
+  // The calculated rectangle is wider than the supplied roof.
   assert.equal(r.roof.fits, false);
 });
 
-test('EV bought in the last 12 months: only the months not yet in the bills are added', () => {
-  const usage = dhaliyurUsage(), ev = { type: 'car', bucket: '4W-L', km: 100 };
+test('pricing spec Dhaliyur mid-size car acceptance', () => {
+  const r = E.plan({ usage: dhaliyurUsage(), evs: [{ type: 'car', bucket: '4W-M', km: 100 }], phase: 'three' }, cfg);
+  assert.equal(r.solar.panels, 16);
+  assert.equal(r.solar.kwp, 9.6);
+  assert.equal(r.money.netCost, 502600);
+  near(r.money.baselineYear, 102132, 1, 'baseline');
+  near(r.money.billAfter2m, 748, 1, 'bill after');
+  near(r.money.savingYear, 97646, 1, 'saving');
+  near(r.money.moneyBackYears, 4.82, 0.01, 'money back');
+  near(r.money.gain10Year, 637648, 2, 'ten year gain');
+  assert.equal(r.money.microInverterAddOn, 30700);
+});
+
+test('EV already in bills is removed from home use and added once', () => {
+  const usage = E.usageFromBills(Array(6).fill(0).map(() => ({ units: 1500 })), {}, cfg), ev = { type: 'car', bucket: '4W-L', km: 100 };
   const fresh = E.plan({ usage, evs: [ev], phase: 'three' }, cfg);
   const bought = E.plan({ usage, evs: [{ ...ev, inBillsMonths: 4 }], phase: 'three' }, cfg);
-  near(bought.usage.evUnitsYear, fresh.usage.evUnitsYear * 8 / 12, 0.01, 'EV kWh/yr, 8 months added');
+  near(bought.usage.evUnitsYear, fresh.usage.evUnitsYear, 0.01, 'full EV energy');
+  near(bought.usage.nowUnitsYear, usage.unitsYear - fresh.usage.evUnitsYear * 4 / 12, 0.01, 'home units exclude EV charging already billed');
   near(bought.extras.ev[0].fullKwhYear, 6915, 1, 'full EV kWh/yr kept for display');
   assert.equal(bought.extras.ev[0].inBillsMonths, 4);
   assert.ok(bought.solar.kwpNeeded < fresh.solar.kwpNeeded, 'smaller plant');
   const all = E.plan({ usage, evs: [{ ...ev, inBillsMonths: 99 }], phase: 'three' }, cfg);
-  assert.equal(all.usage.evUnitsYear, 0, 'a full year already in the bills adds nothing');
+  near(all.usage.evUnitsYear, fresh.usage.evUnitsYear, 0.01, 'the EV remains one yearly load');
+});
+
+test('July EV charging appears inside the equal September and November manual bill bars', () => {
+  const usage = E.usageFromAmount(25000, cfg);
+  usage.billMonths = ['2026-01', '2026-03', '2026-05', '2026-07', '2026-09', '2026-11'];
+  const ev = { type: 'car', bucket: '4W-S', km: cfg.distance.car[0], chargingSince: '2026-07', inBillsMonths: 5 };
+  const r = E.plan({ usage, evs: [ev], appliances: { ac: [1, 0, 0], geyser: 2 }, phase: 'single' }, cfg);
+  assert.deepEqual(r.usage.evBillUnits.slice(0, 4), [0, 0, 0, 0]);
+  near(r.usage.evBillUnits[4] + r.usage.evBillUnits[5], r.usage.evUnitsYear / 3, 0.01, 'September and November charging');
+  near(r.usage.homeBillUnits[0], usage.units2m, 0.01, 'January bar stays at the entered bill units');
+  near(r.usage.homeBillUnits[3], usage.units2m, 0.01, 'July bar stays at the entered bill units');
+  near(r.usage.homeBillUnits[4] + r.usage.evBillUnits[4], usage.units2m, 0.01, 'September estimate includes EV charging');
+  near(r.usage.homeBillUnits[5] + r.usage.evBillUnits[5], usage.units2m, 0.01, 'November bar has no extra height');
+  near(r.usage.totalUnitsYear, usage.unitsYear + r.usage.evUnitsYear * 2 / 3 + cfg.appliances.ac[0].kwh + 2 * cfg.appliances.geyserKwh, 0.01, 'full-year EV charging is counted once');
+});
+
+test('a dated July bill stays EV-free when charging starts in July', () => {
+  const dates = ['2026-01-20', '2026-03-20', '2026-05-20', '2026-07-20', '2026-09-20', '2026-11-20'];
+  const usage = E.usageFromBills(dates.map(date => ({ units: 1500, date })), {}, cfg);
+  const r = E.plan({ usage, evs: [{ type: 'car', bucket: '4W-S', km: 45, chargingSince: '2026-07' }], phase: 'single' }, cfg);
+  assert.deepEqual(r.usage.evBillUnits.slice(0, 4), [0, 0, 0, 0]);
+  assert.ok(r.usage.evBillUnits[4] > 0 && r.usage.evBillUnits[5] > 0);
+});
+
+test('EV start month splits billed charging from home usage for the report', () => {
+  const dates = ['2026-01-01', '2026-03-01', '2026-05-01', '2026-07-01', '2026-09-01', '2026-11-01', '2027-01-01'];
+  const usage = E.usageFromBills(Array.from({ length: 6 }, (_, i) => ({ units: 1500, date: dates[i + 1], periodFrom: dates[i], periodTo: dates[i + 1] })), {}, cfg);
+  const r = E.plan({ usage, evs: [{ type: 'car', bucket: '4W-M', km: 100, chargingSince: '2026-09', inBillsMonths: 4 }], phase: 'three' }, cfg);
+  assert.deepEqual(r.usage.evBillUnits.slice(0, 4), [0, 0, 0, 0]);
+  const septemberShare = (Date.parse('2026-11-01T00:00:00Z') - Date.parse('2026-09-15T00:00:00Z')) / (Date.parse('2026-11-01T00:00:00Z') - Date.parse('2026-09-01T00:00:00Z'));
+  near(r.usage.evBillUnits[4], r.usage.evUnitsYear / 6 * septemberShare, 0.01, 'September bill is partially charged even when it has a bill date');
+  near(r.usage.evBillUnits[5], r.usage.evUnitsYear / 6, 0.01, 'November bill is fully charged');
+  r.usage.homeBillUnits.forEach((home, i) => near(home + r.usage.evBillUnits[i], usage.billUnits[i], 0.01, 'bar split preserves bill units'));
+});
+
+test('EV in bills warning catches an implausibly small home remainder', () => {
+  const usage = E.usageFromBills([600, 600, 700, 600, 600, 600].map(units => ({ units })), {}, cfg);
+  const r = E.plan({ usage, evs: [{ type: 'car', bucket: '4W-M', km: 100, billShares: [0, 0, 1, 0, 0, 0] }], phase: 'three' }, cfg);
+  assert.ok(r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK'));
+  assert.equal(r.usage.homeBillUnits[2], 0);
+});
+
+test('Padmini existing EV charging is counted once', () => {
+  const units = [1068, 796, 1743, 1466, 556.89, 573.85];
+  const usage = E.usageFromBills(units.map(u => ({ units: u })), {}, cfg);
+  const r = E.plan({ usage, evs: [{ type: 'car', bucket: '4W-M', km: 100, billShares: [0, 0, 1, 1, 0, 0] }], appliances: { ac: [0, 2, 0] }, phase: 'single' }, cfg);
+  near(r.usage.nowUnitsYear, 4270.6, 1, 'home units after EV subtraction');
+  near(r.usage.totalUnitsYear, 12066, 1, 'total after adding EV once');
+  assert.equal(r.solar.panels, 16);
+  assert.ok(!r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK'));
 });
 
 test('pilot — same customer, no EV', () => {
   const r = E.plan({ usage: dhaliyurUsage(), phase: 'three' }, cfg);
   assert.equal(r.solar.panels, 7);
   assert.equal(r.solar.kwp, 4.2);
-  assert.equal(r.inverter.kw, 6.2);
-  near(r.money.netCost, 174000, 1, 'net');
-  near(r.money.billAfter2m, 321, 1, 'bill after');
-  near(r.money.paybackYears, 5.2, 0.1, 'payback');
+  assert.equal(r.inverter.kw, 5);
+  near(r.money.netCost, 197600, 1, 'net');
+  near(r.money.billAfter2m, 327, 1, 'bill after');
+  near(r.money.paybackYears, 5.8, 0.1, 'payback');
 });
 
-test('edge — 4.8 kWp needs a 7 kW three-phase inverter', () => {
+test('edge — 4.8 kWp needs a 6 kW three-phase inverter', () => {
   const inv = E.inverterFor(8, 600, cfg);
-  assert.deepEqual([inv.kw, inv.phase], [7, 'three']);
+  assert.deepEqual([inv.kw, inv.phase], [6, 'three']);
   // 8 panels: 4.8 kWp needs 4.2–4.8 kWp → 6,132–7,008 units/yr
-  const r = E.plan({ usage: { unitsYear: 6800, costYear: 0 }, phase: 'single' }, cfg);
+  const r = E.plan({ usage: { unitsYear: 4.8 * 1460 / 1.1, costYear: 0 }, phase: 'single' }, cfg);
   assert.equal(r.solar.kwp, 4.8);
   assert.ok(r.flags.some(f => f.code === 'THREE_PHASE_NEEDED'));
 });
@@ -175,7 +239,7 @@ test('reference extras — §4 distance table and §5 watts', () => {
   assert.equal(E.extraW(cfg.appliances.geyserKwh, cfg), 330);
 });
 
-test('700 W panels cap at 14 and use the kWp + 2 rule', () => {
+test('700 W panels cap at 14 and use the same inverter bands', () => {
   const r = E.plan({ usage: { unitsYear: 30000, costYear: 0 }, panelW: 700, phase: 'three' }, cfg);
   assert.equal(r.solar.panels, 14);
   assert.equal(r.solar.kwp, 9.8);
@@ -183,14 +247,35 @@ test('700 W panels cap at 14 and use the kWp + 2 rule', () => {
   assert.deepEqual(E.inverterFor(4, 700, cfg), { brand: 'Deye', kw: 5, phase: 'single' });
 });
 
+test('pricing, state subsidy switch, and money back use the latest reference values', () => {
+  const r = E.plan({ usage: E.usageFromAmount(2500, cfg), phase: 'single' }, cfg);
+  assert.equal(r.money.price, 234000);
+  assert.equal(r.money.subsidy, 100000);
+  assert.equal(r.money.netCost, 134000);
+  near(r.money.moneyBackYears, 8.7, 0.5, 'money back');
+  const withoutState = structuredClone(cfg);
+  withoutState.pricing.stateSubsidyOn = false;
+  const other = E.plan({ usage: E.usageFromAmount(2500, withoutState), phase: 'single' }, withoutState);
+  assert.equal(other.money.subsidy, 78000);
+});
+
+test('six bills retain their tariff cliffs and bank surplus forward', () => {
+  const units = [200, 1200, 700, 700, 700, 700];
+  const usage = E.usageFromBills(units.map(u => ({ units: u })), {}, cfg);
+  const r = E.plan({ usage, phase: 'single' }, cfg);
+  assert.equal(r.solar.kwp, 3.6);
+  assert.equal(r.money.billAfterYear, r.money.networkChargeYear);
+  assert.equal(r.money.baselineYear, units.reduce((sum, u) => sum + E.bill(u, cfg), 0));
+});
+
 test('report extras — lifetime, return and impact (₹4,000 bill)', () => {
   const r = E.plan({ usage: E.usageFromAmount(4000, cfg), phase: 'single' }, cfg);
-  // 3.0 kWp × 1431 = 4293 units/yr; 25 years at 0.5%/yr ageing → factor (1 − 0.995^25) / 0.005 ≈ 23.555
+  // 3.6 kWp × 1460 units/yr; 25 years at 0.5%/yr ageing.
   near(r.lifetime.factor, 23.555, 0.001, 'lifetime factor');
-  near(r.lifetime.generation, 101122, 5, 'lifetime units');
-  near(r.lifetime.saving, 22626 * 23.555, 60, 'lifetime saving');
-  near(r.money.roiPercent, 22.18, 0.05, 'return %');
-  near(r.lifetime.co2Tonnes, 72.8, 0.1, 'CO2 tonnes');
-  assert.equal(r.lifetime.trees, 134);
+  near(r.lifetime.generation, 3.6 * 1460 * r.lifetime.factor, 5, 'lifetime units');
+  near(r.lifetime.saving, r.money.savingYear * r.lifetime.factor, 60, 'lifetime saving');
+  near(r.money.roiPercent, r.money.savingYear / r.money.netCost * 100, 0.05, 'return %');
+  near(r.lifetime.co2Tonnes, r.lifetime.generation * cfg.impact.co2KgPerKwh / 1000, 0.1, 'CO2 tonnes');
+  assert.ok(r.lifetime.trees > 0);
   assert.equal(r.lifetime.years, 25);
 });

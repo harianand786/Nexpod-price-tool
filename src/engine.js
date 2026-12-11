@@ -67,7 +67,7 @@
   // §3 Current yearly usage from the no-bills path.
   function usageFromAmount(amount2m, cfg) {
     var u = unitsFromAmount(amount2m, cfg);
-    return { source: 'amount', units2m: u, unitsYear: u * 6, costYear: amount2m * 6, billCount: 0, warnings: [] };
+    return { source: 'amount', units2m: u, unitsYear: u * 6, costYear: amount2m * 6, billUnits: Array(6).fill(u), billCount: 0, warnings: [] };
   }
 
   // Current yearly usage from a typed units-per-bill figure. Unlike
@@ -77,7 +77,7 @@
   function usageFromUnits(units2m, cfg) {
     if (typeof units2m !== 'number' || !isFinite(units2m) || units2m < 0)
       throw EngineError('UNITS_INVALID', 'Enter your bill units.');
-    return { source: 'units', units2m: units2m, unitsYear: units2m * 6, costYear: 6 * bill(units2m, cfg), billCount: 0, warnings: [] };
+    return { source: 'units', units2m: units2m, unitsYear: units2m * 6, costYear: 6 * bill(units2m, cfg), billUnits: Array(6).fill(units2m), billCount: 0, warnings: [] };
   }
 
   // §3 + Bill validation. bills: [{units, amount?, maxDemandKw?, initialReading?, finalReading?}]
@@ -123,6 +123,9 @@
       units2m: units / valid.length,
       unitsYear: units * scale,
       costYear: cost * scale,
+      billUnits: valid.map(function (b) { return b.units; }),
+      billDates: valid.map(function (b) { return b.date || null; }),
+      billPeriods: valid.map(function (b) { return { from: b.periodFrom || null, to: b.periodTo || null }; }),
       maxDemandKw: maxDemand,
       sanctionedLoadKw: isFinite(connection.sanctionedLoadKw) ? connection.sanctionedLoadKw : null,
       phase: connection.phase || null,
@@ -178,24 +181,19 @@
   // §7 Inverter
   function inverterFor(n, panelW, cfg) {
     if (!n) return { brand: cfg.inverterBrand, kw: 0, phase: 'single' };
-    if (panelW === 600) {
-      var row = cfg.inverterLookup600.filter(function (r) { return n <= r[0]; })[0];
-      return { brand: cfg.inverterBrand, kw: row[1], phase: row[2] };
-    }
-    var kwp = n * panelW / 1000, target = kwp + cfg.inverterHeadroomKw, cap = cfg.systemCapKw;
-    var phase = kwp <= cfg.pricing.dcrMaxKw ? 'single' : 'three';
-    var pick = function (list) { return list.filter(function (k) { return k >= target - EPS && k <= cap; })[0]; };
-    var kw = pick(cfg.inverterCatalogue[phase]);
-    if (kw === undefined && phase === 'single') { phase = 'three'; kw = pick(cfg.inverterCatalogue.three); }
-    if (kw === undefined) { phase = 'three'; kw = cap; }
-    return { brand: cfg.inverterBrand, kw: kw, phase: phase };
+    var kwp = n * panelW / 1000;
+    var row = cfg.inverterLookup600.filter(function (r) { return kwp <= r[0] * 0.6 + EPS; })[0] || cfg.inverterLookup600[cfg.inverterLookup600.length - 1];
+    return { brand: cfg.inverterBrand, kw: row[1], phase: row[2] };
   }
 
   // §8 Price and subsidy
-  function pricing(kwp, cfg) {
-    var p = cfg.pricing, dcr = kwp <= p.dcrMaxKw + EPS;
-    var price = kwp * (dcr ? p.dcrPricePerKw : p.nonDcrPricePerKw);
-    var subsidy = dcr ? p.subsidyFirstKwRate * Math.min(kwp, p.subsidyFirstKwCap) + p.subsidyThirdKwRate * Math.min(Math.max(kwp - p.subsidyFirstKwCap, 0), 1) : 0;
+  function pricing(kwp, inverter, cfg) {
+    var p = cfg.pricing;
+    var central = Math.min(p.subsidyMax, p.subsidyFirstKwRate * Math.min(kwp, p.subsidyFirstKwCap) + p.subsidyThirdKwRate * Math.min(Math.max(kwp - p.subsidyFirstKwCap, 0), 1));
+    var state = p.stateSubsidyOn ? (kwp >= 3 ? p.stateSubsidyFrom3Kw : kwp >= 2 ? p.stateSubsidyFrom2Kw : kwp >= 1 ? p.stateSubsidyFrom1Kw : 0) : 0;
+    var dcr = kwp * p.dcrPremiumPerKw < Math.min(central + state, p.subsidyForChoiceCap);
+    var price = p.basePrice + kwp * p.plantPerKw + (dcr ? kwp * p.dcrPremiumPerKw : 0) + (inverter.phase === 'three' ? p.threePhasePremium : 0);
+    var subsidy = dcr ? central + state : 0;
     return { panelType: dcr ? 'DCR' : 'Non-DCR', price: price, subsidy: subsidy, netCost: price - subsidy };
   }
 
@@ -240,40 +238,91 @@
     if (!isFinite(usage.unitsYear) || usage.unitsYear < 0) throw EngineError('USAGE', 'Usage is missing.');
 
     var evs = inputs.evs || [];
-    // ev.inBillsMonths: an EV bought in the last 12 months is already charging at home, so that many months of the
-    // last year's bills include it. Only the remaining months are added, so its charging is counted once.
+    var rawBills = usage.billUnits && usage.billUnits.length === 6 ? usage.billUnits.slice() : Array(6).fill(usage.unitsYear / 6);
+    var homeBills = rawBills.slice();
+    var evBillUnits = Array(6).fill(0);
+    var evCheck = false;
     var evDetail = evs.map(function (ev) {
       var full = evEnergy(ev, cfg), b = evBucket(ev.type, ev.bucket, cfg);
       var inBills = Math.max(0, Math.min(12, Math.floor(+ev.inBillsMonths || 0)));
-      var kwh = full * (12 - inBills) / 12;
-      return { key: ev.key || ev.type, type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: kwh, fullKwhYear: full, inBillsMonths: inBills, extraKw: extraKw(kwh, cfg), chargerKw: b.chargerKw };
+      var shares = rawBills.map(function (_, i) {
+        if (Array.isArray(ev.billShares) && ev.billShares.length === 6) return Math.max(0, Math.min(1, +ev.billShares[i] || 0));
+        var period = usage.billPeriods && usage.billPeriods[i];
+        // Only the start month is known. Use its midpoint for a partial bill-period estimate.
+        var since = ev.chargingSince && /^\d{4}-(0[1-9]|1[0-2])$/.test(ev.chargingSince) ? Date.parse(ev.chargingSince + '-15T00:00:00Z') : NaN;
+        var from = period && period.from ? Date.parse(period.from + 'T00:00:00Z') : NaN;
+        var to = period && period.to ? Date.parse(period.to + 'T00:00:00Z') : NaN;
+        if (isFinite(since) && isFinite(from) && isFinite(to) && to > from) return Math.max(0, Math.min(1, (to - Math.max(from, since)) / (to - from)));
+        // Estimated/manual bills have no exact periods; charging begins with the next bill.
+        var billMonth = usage.billMonths && usage.billMonths[i];
+        if (usage.source !== 'bills' && ev.chargingSince && /^\d{4}-\d{2}$/.test(billMonth || ''))
+          return billMonth > ev.chargingSince ? 1 : 0;
+        var datedBill = usage.billDates && usage.billDates[i];
+        if (usage.source === 'bills' && ev.chargingSince && /^\d{4}-\d{2}/.test(datedBill || ''))
+          return datedBill.slice(0, 7) > ev.chargingSince ? 1 : 0;
+        return Math.max(0, Math.min(1, inBills / 2 - (rawBills.length - 1 - i)));
+      });
+      var freeBills = rawBills.filter(function (_, i) { return shares[i] === 0; });
+      var minFree = freeBills.length ? Math.min.apply(null, freeBills) : null;
+      shares.forEach(function (share, i) {
+        var before = homeBills[i], remaining = before - full / 6 * share;
+        if (share > 0 && (remaining < 0 || minFree !== null && remaining < minFree / 2)) evCheck = true;
+        homeBills[i] = Math.max(0, remaining);
+        evBillUnits[i] += before - homeBills[i];
+      });
+      return { key: ev.key || ev.type, type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: full, fullKwhYear: full, inBillsMonths: inBills, extraKw: extraKw(full, cfg), chargerKw: b.chargerKw };
     });
     var evUnits = evDetail.reduce(function (a, e) { return a + e.kwhYear; }, 0);
     var app = applianceEnergy(inputs.appliances, cfg);
 
     // §6 Solar size
-    var total = usage.unitsYear + evUnits + app.total;
-    var panelKw = panelW / 1000, maxPanels = Math.floor(cfg.systemCapKw / panelKw + EPS);
-    var kwpNeeded = total / cfg.sizingYield;
+    var homeUnitsYear = homeBills.reduce(function (sum, units) { return sum + units; }, 0);
+    var total = homeUnitsYear + evUnits + app.total;
+    var panelKw = panelW / 1000, panelRules = cfg.panelSizing[panelW], maxPanels = Math.min(panelRules.capPanels, Math.floor(cfg.systemCapKw / panelKw + EPS));
+    var kwpNeeded = total * (1 + cfg.pricing.sizingLoadBufferPct) / cfg.sizingYield;
     var nNeeded = Math.ceil(kwpNeeded / panelKw - EPS);
-    var capped = nNeeded > maxPanels, n = Math.min(nNeeded, maxPanels);
+    var capped = nNeeded > maxPanels, n = Math.min(Math.max(nNeeded, panelRules.minPanels), maxPanels);
+    if (n >= panelRules.maxOutFromPanels) n = maxPanels;
     var kwp = Math.round(n * panelW) / 1000;
 
     var inverter = inverterFor(n, panelW, cfg);
-    var money = pricing(kwp, cfg);
+    var money = pricing(kwp, inverter, cfg);
+    var supplierPair = (cfg.inverterCost || []).filter(function (cost) { return cost.kw === inverter.kw && cost.phase === inverter.phase; })[0];
+    var microInverterAddOn = supplierPair && supplierPair.deyeCost != null && supplierPair.hoymilesCost != null ? Math.round((supplierPair.hoymilesCost - supplierPair.deyeCost) * (1 + cfg.pricing.microGstRate) * (1 + cfg.pricing.microMarkupRate) / 100) * 100 : null;
 
     // §9 Bill after solar and saving
-    var G = kwp * district.yield;
-    var u2m = total / 6, r2m = Math.max(u2m - G / 6, 0);
+    var G = kwp * cfg.sizingYield;
+    var u2m = total / 6;
     var networkRate = kwp <= cfg.systemCapKw + EPS ? cfg.pricing.networkRateUpTo10Kw : cfg.pricing.networkRateAbove10Kw;
     var network = G * networkRate;
-    var residualYear = 6 * bill(r2m, cfg);
+    var billUnits = homeBills;
+    var extraPerBill = (evUnits + app.total) / 6;
+    var yearlyBillUnits = billUnits.map(function (u) { return u + extraPerBill; });
+    var bank = 0, residualYear = 0;
+    yearlyBillUnits.forEach(function (u, index) {
+      var dates = usage.billDates || [], current = dates[index] && new Date(dates[index] + 'T00:00:00Z'), previous = index && dates[index - 1] && new Date(dates[index - 1] + 'T00:00:00Z');
+      if (current && previous && isFinite(current.getTime()) && isFinite(previous.getTime())) {
+        var currentFY = current.getUTCFullYear() - (current.getUTCMonth() < 3 ? 1 : 0);
+        var previousFY = previous.getUTCFullYear() - (previous.getUTCMonth() < 3 ? 1 : 0);
+        if (currentFY !== previousFY) bank = 0;
+      }
+      var net = u - G / 6;
+      if (net < 0) bank += -net;
+      else { var payable = Math.max(0, net - bank); bank = Math.max(0, bank - net); residualYear += bill(payable, cfg); }
+    });
     var billAfterYear = residualYear + network;
-    var baselineYear = 6 * bill(u2m, cfg);
-    var todayModelYear = 6 * bill(usage.unitsYear / 6, cfg);
+    var baselineYear = yearlyBillUnits.reduce(function (sum, u) { return sum + bill(u, cfg); }, 0);
+    var todayModelYear = billUnits.reduce(function (sum, u) { return sum + bill(u, cfg); }, 0);
     var saving = baselineYear - billAfterYear;
-    var payback = saving > 0 && money.netCost > 0 ? Math.round(money.netCost / saving * 10) / 10 : null;
+    var payback = saving > 0 && money.netCost > 0 ? money.netCost / saving : null;
     var roi = saving > 0 && money.netCost > 0 ? saving / money.netCost * 100 : null;
+    var cumulative = -money.netCost, moneyBackYears = null, gain10Year = null;
+    if (saving > 0) for (var year = 1; year <= 25; year++) {
+      var yearlySaving = saving * Math.pow(1 + cfg.pricing.tariffEscalationRate, year - 1);
+      if (moneyBackYears === null && cumulative + yearlySaving >= 0) moneyBackYears = year - 1 - cumulative / yearlySaving;
+      cumulative += yearlySaving;
+      if (year === 10) gain10Year = cumulative;
+    }
 
     // Lifetime and impact (report extras; config.lifetime / config.impact)
     var lifeCfg = cfg.lifetime || { years: 25, degradationPerYear: 0 }, Y = lifeCfg.years, d = lifeCfg.degradationPerYear || 0;
@@ -300,11 +349,14 @@
       }
     }
     if (fits === false) flags.push({ code: 'ROOF_MAY_NOT_FIT' });
+    if (evCheck) flags.push({ code: 'EV_IN_BILLS_CHECK' });
+    if (saving <= 0) flags.push({ code: 'NO_SAVING' });
+    else if (money.netCost / saving > cfg.pricing.longPaybackYears) flags.push({ code: 'LONG_PAYBACK' });
 
     return {
       configVersion: cfg.version,
       district: inputs.district || cfg.defaultDistrict,
-      usage: { nowUnitsYear: usage.unitsYear, nowCostYear: usage.costYear, evUnitsYear: evUnits, appUnitsYear: app.total, totalUnitsYear: total },
+      usage: { nowUnitsYear: homeUnitsYear, nowCostYear: todayModelYear, evUnitsYear: evUnits, homeBillUnits: homeBills, evBillUnits: evBillUnits, appUnitsYear: app.total, totalUnitsYear: total },
       extras: {
         ev: evDetail,
         evKw: evDetail.map(function (e) { return e.extraKw; }),
@@ -316,7 +368,7 @@
         price: money.price, subsidy: money.subsidy, netCost: money.netCost,
         baselineYear: baselineYear, todayModelYear: todayModelYear,
         billAfterYear: billAfterYear, billAfter2m: billAfterYear / 6, residualBillYear: residualYear,
-        networkChargeYear: network, savingYear: saving, paybackYears: payback, roiPercent: roi
+        networkChargeYear: network, savingYear: saving, paybackYears: payback, moneyBackYears: moneyBackYears, gain10Year: gain10Year, microInverterAddOn: microInverterAddOn, roiPercent: roi
       },
       lifetime: { years: Y, factor: lifeFactor, generation: lifeGen, saving: Math.max(saving, 0) * lifeFactor, co2Tonnes: co2T, trees: trees },
       roof: { sqft: layout.sqft, areaM2: layout.areaM2, rows: layout.rows, cols: layout.cols, orientation: layout.orientation, xM: layout.xM, yM: layout.yM, blockRows: layout.blockRows, fits: fits },

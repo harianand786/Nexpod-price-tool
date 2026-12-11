@@ -26,14 +26,15 @@
       enabled: !!base,
       fetchBills: function (serviceNo, mobileNo) { return json('/api/bills/fetch', { serviceNo: serviceNo, mobileNo: mobileNo, consent: true }); },
       plan: function (inputs) { return json('/api/plan', inputs); },
-      // Save the displayed result without creating a contact lead.
+      // Save the displayed result; optional price-alert consent is separate from a site-visit lead.
       sharePlan: function (body) { return json('/api/plan/share', body); },
+      withdrawPriceAlert: function (code, phone) { return json('/api/plan/share/' + encodeURIComponent(code) + '/price-alert/withdraw', { phone: phone }); },
       // -> the live reference-data (spec §1-§8), shaped to match config.js's own
       // field names — see mergeLiveConfig below and the backend's GET /api/catalog.
       catalog: function () { return call('/api/catalog'); },
       // body: {name, phone, serviceNo?, mode?, inputs, result} -> {leadId, shareCode}
       lead: function (body) { return json('/api/leads', body); },
-      // -> {inputs, result, configVersion, createdAt} for the public "view my saved plan" link
+      // -> {inputs, result, configVersion, createdAt, expiresAt} for the public plan link
       sharedPlan: function (code) { return call('/api/leads/shared/' + encodeURIComponent(code)); }
     };
   }
@@ -44,8 +45,7 @@
   // calculator never computes against a stale local copy once a backend is
   // configured. Only in-place-mutates `cfg` (everything else keeps reading
   // the same `C` object) and leaves alone what the CMS has no concept of:
-  // EV/appliance model photos, names and credits, the 700W-panel inverter
-  // catalogue, roof-layout constants, and districts/report assumptions the
+  // EV/appliance model photos, names and credits, and report assumptions the
   // backend doesn't send (district list grows as pvgisYieldByDistrict grows,
   // but each entry only has `yield` — labels etc. aren't involved).
   function mergeLiveConfig(cfg, live) {
@@ -61,9 +61,13 @@
       var liveById = byId(live.ev && live.ev[type]);
       (cfg.ev[type] || []).forEach(function (row) {
         var l = liveById[row.id];
-        if (l) { row.whKm = l.whKm; row.chargerKw = l.chargerKw; }
+        if (l) { row.whKm = l.whKm; row.chargerKw = l.chargerKw; row.optionalChargerKw = l.optionalChargerKw; }
       });
     });
+    if (live.ev) {
+      if (live.ev.drivingBuffer !== undefined) cfg.ev.drivingBuffer = live.ev.drivingBuffer;
+      if (live.ev.chargingEfficiency !== undefined) cfg.ev.chargingEfficiency = live.ev.chargingEfficiency;
+    }
     if (live.distance) { cfg.distance.bike = live.distance.bike; cfg.distance.car = live.distance.car; }
     if (live.appliances) {
       var acById = byId(live.appliances.ac), indById = byId(live.appliances.induction);
@@ -72,7 +76,14 @@
       if (live.appliances.geyserKwh !== undefined) cfg.appliances.geyserKwh = live.appliances.geyserKwh;
     }
     if (live.panels) Object.keys(live.panels).forEach(function (w) { cfg.panels[w] = live.panels[w]; });
+    if (live.panelSizing) cfg.panelSizing = live.panelSizing;
+    if (live.systemCapKw !== undefined) cfg.systemCapKw = live.systemCapKw;
+    if (live.roof) {
+      Object.assign(cfg.roof, live.roof);
+      if (live.roof.maxRowsPerBlock) Object.assign(cfg.roof.maxRowsPerBlock, live.roof.maxRowsPerBlock);
+    }
     if (live.inverterLookup600) cfg.inverterLookup600 = live.inverterLookup600;
+    if (live.inverterCost) cfg.inverterCost = live.inverterCost;
     if (live.pricing) Object.assign(cfg.pricing, live.pricing);
     return cfg;
   }

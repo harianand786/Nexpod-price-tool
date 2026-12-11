@@ -19,12 +19,13 @@
   const kw1 = n => (Math.round(n * 10) / 10).toFixed(1);
   const STEPS = [{ id: 0, name: 'Electricity usage' }, { id: 5, name: 'Solar estimate' }]; // EVs & appliances sit on the first page, so no step of their own
   const KEY = 'nexpod-solar-v1';
+  const SHARE_CALC_REVISION = 5;
   const GAP = E.amountGap(C), MAXAMT = Math.floor(E.maxBillAmount(C));
   const maxPanels = () => Math.floor(C.systemCapKw / (C.defaultPanelW / 1000) + 1e-9);
 
   const evSet = () => ({ bike: { on: false, size: 0, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 0, model: -1, distance: 0, km: C.distance.car[0] } });
   const fresh = () => ({
-    v: 1, step: 0, furthest: 0, usageShown: false, futureShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '',
+    v: 1, step: 0, furthest: 0, usageShown: false, futureShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '', priceAlertOptIn: false,
     bills: Array.from({ length: 6 }, () => ({ units: '', amount: '', demand: '' })),
     conn: { sanctioned: '', phase: '', rts: false },
     ev: evSet(),
@@ -34,7 +35,7 @@
   // Name, service number and phone are personal data: kept for this browser tab only (sessionStorage, cleared when the
   // tab closes), so a page refresh doesn't lose them. Everything else is remembered on the device between visits.
   const ME = KEY + '-me';
-  const loadMe = () => { try { const m = JSON.parse(sessionStorage.getItem(ME)) || {}; return { name: String(m.name || ''), service: String(m.service || ''), phone: String(m.phone || '') }; } catch { return { name: '', service: '', phone: '' }; } };
+  const loadMe = () => { try { const m = JSON.parse(sessionStorage.getItem(ME)) || {}; return { name: String(m.name || ''), service: String(m.service || ''), phone: String(m.phone || ''), priceAlertOptIn: m.priceAlertOptIn === true }; } catch { return { name: '', service: '', phone: '', priceAlertOptIn: false }; } };
   const load = () => {
     try {
       const x = JSON.parse(localStorage.getItem(KEY));
@@ -49,6 +50,7 @@
       if (state.furthest === 3) state.furthest = 2;
       if (state.step === 2) { state.ev = fresh().ev; state.step = 0; state.usageShown = true; state.futureShown = true; } // EVs & appliances now sit on the first page
       if (!state.evPlan && (state.ev.car.on || state.ev.bike.on)) state.evPlan = 'planning'; // saved before the EV question
+      delete state.billCycle;
       state.geyser = state.geyser === true ? 1 : Math.max(0, Math.min(5, +state.geyser || 0)); // was yes/no, now how many
       delete state.appStep; delete state.indType; delete state.acType;
       delete state.phase; delete state.phaseTouched; delete state.district; delete state.roof;
@@ -58,8 +60,8 @@
   };
   const save = () => {
     if (sharedPlanData) return;
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', phone: '' }))); } catch { /* storage unavailable */ }
-    try { if (s.name || s.service || s.phone) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service, phone: s.phone })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', phone: '', priceAlertOptIn: false }))); } catch { /* storage unavailable */ }
+    try { if (s.name || s.service || s.phone || s.priceAlertOptIn) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service, phone: s.phone, priceAlertOptIn: s.priceAlertOptIn })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
   };
   let s = load() || Object.assign(fresh(), loadMe());
   let sharedPlanData = null;
@@ -73,7 +75,7 @@
       return E.usageFromAmount(s.amount, C);
     }
     if (s.mode === 'units') return E.usageFromUnits(s.units, C);
-    const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand) }));
+    const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand), date: b.date || null, periodFrom: b.periodFrom || null, periodTo: b.periodTo || null }));
     return E.usageFromBills(bills, { sanctionedLoadKw: numOrNull(s.conn.sanctioned), phase: s.conn.phase || null, solarRts: s.conn.rts }, C);
   }
   /* EV question: bought in the last 12 months / planning in the next 12 / no plans */
@@ -86,12 +88,23 @@
   const evMonths = () => Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return { v: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) }; });
   // Whole months of home charging already inside the last year's bills (0 if it started this month)
   const evMonthsInBills = () => { const m = /^(\d{4})-(\d{2})$/.exec(s.evSince || ''); return m ? Math.max(0, Math.min(12, monthIdx(new Date()) - (+m[1] * 12 + +m[2] - 1))) : 0; };
+  const manualBillMonths = () => {
+    const now = new Date();
+    let month = now.getMonth();
+    if ((month + 1) % 2 === 0) month--; // Jan, Mar, May, Jul, Sep, Nov cycle
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), month - (5 - i) * 2, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+  };
   function inputs() {
     if (sharedPlanData) return sharedPlanData.inputs;
+    const currentUsage = usage();
+    if (s.mode !== 'bills') currentUsage.billMonths = manualBillMonths();
     return {
-      usage: usage(),
+      usage: currentUsage,
       evs: hasEv() ? [
-        ...['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ key: t, type: t, bucket: s.ev[t].size, km: s.ev[t].km, inBillsMonths: s.evPlan === 'bought' ? evMonthsInBills() : 0 }))
+        ...['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ key: t, type: t, bucket: s.ev[t].size, km: s.ev[t].km, inBillsMonths: s.evPlan === 'bought' ? evMonthsInBills() : 0, chargingSince: s.evPlan === 'bought' ? s.evSince : null }))
       ] : [],
       appliances: { ac: s.ac, induction: s.induction, geyser: s.geyser },
       phase: s.mode === 'bills' && s.conn.phase ? s.conn.phase : 'single', panelW: C.defaultPanelW, district: C.defaultDistrict,
@@ -118,6 +131,7 @@
         if (lookup.busy) throw new Error('Your bills are still being read. Wait a moment.');
         const filled = s.bills.filter(b => b.units !== '');
         if (!filled.length) throw new Error('Find your bills, or choose “I know my bill amount”.');
+        if (s.priceAlertOptIn && !/^[6-9]\d{9}$/.test(s.phone || lookup.mobile)) throw new Error('Enter your mobile number so we can notify you if your solar plan gets cheaper.');
         const svc = billServices();
         if (svc.length > 1) throw new Error('We received bills for more than one connection. Please try again.');
         for (const b of filled) {
@@ -137,6 +151,7 @@
 
   /* ---------- pieces ---------- */
   const head = (title, lede) => `<h1>${title}</h1><p class="lede">${lede}</p>`;
+  const priceAlertChoice = () => `<label class="check price-alert-choice"><input type="checkbox" id="pricealert" ${s.priceAlertOptIn ? 'checked' : ''}> <span>I agree to receive a message from Nexpod if the estimated price of a plan like mine drops or a new subsidy lowers my cost.</span></label>`;
   const pressed = (a, b) => `aria-pressed="${a === b}"`;
   function controls() {
     const st = s.step;
@@ -144,7 +159,7 @@
     const next = 'Build my solar plan';
     return `<p class="err" id="err" role="alert"></p><div class="actions">${st ? '<button type="button" class="btn plain" data-act="back">Back</button>' : ''}<button type="button" class="btn go" data-act="next">${next}</button></div>`;
   }
-  const effectLine = r => r ? `Your yearly bill before solar: <b class="nowrap">${inr(r.money.todayModelYear)}</b> today → <b class="nowrap">${inr(r.money.baselineYear)}</b> with these.` : '';
+  const effectLine = r => r ? `Your yearly bill before solar: <b class="nowrap">${inr(inputs().usage.costYear)}</b> today → <b class="nowrap">${inr(r.money.baselineYear)}</b> with these.` : '';
   function amountInfo() {
     try {
       if (s.amount === 0) usage();
@@ -164,7 +179,7 @@
     let h = head('Get your free energy in 3 min', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
     h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>Find my bills</b><small>Use your service number and registered mobile</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button><button type="button" class="choice" data-mode="units" ${pressed(s.mode, 'units')}><b>I know my units</b><small>Quick estimate from the units on your bill</small></button></div>`;
     if (s.mode === 'amount' || s.mode === 'units') {
-      h += `<div class="card"><h3>Your details</h3><p class="fine">Add your name and mobile number so we can keep your estimate with your contact details when you choose to save it or request a visit. These details stay in this browser tab until then.</p><div class="two"><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}" aria-describedby="cname-error" required><small class="field-error" id="cname-error" hidden>Enter your name to continue.</small></label><label class="f" for="contactphone">Mobile number<input type="tel" id="contactphone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(s.phone)}" required></label></div></div>`;
+      h += `<div class="card"><h3>Your details</h3><p class="fine">Add your name and mobile number so we can keep your estimate with your contact details when you choose to save it or request a visit. These details stay in this browser tab until then.</p><div class="two"><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}" aria-describedby="cname-error" required><small class="field-error" id="cname-error" hidden>Enter your name to continue.</small></label><label class="f" for="contactphone">Mobile number<input type="tel" id="contactphone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(s.phone)}" required></label></div>${priceAlertChoice()}</div>`;
       if (s.mode === 'amount') {
         const ai = amountInfo();
         h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Find them automatically</button> for a more accurate plan.</p></div>`;
@@ -253,25 +268,32 @@
   function evPlanBlock() {
     const opt = (v, title, body) => `<button type="button" class="choice" data-evplan="${v}" ${pressed(s.evPlan, v)}><b>${title}</b><small>${body}</small></button>`;
     let h = '<div class="seg ev-plan" role="group" aria-labelledby="future-ev">'
-      + opt('bought', 'Bought one in the last 12 months', 'We’ll find its charging in your bills, so it’s counted once and your plant isn’t oversized.')
+      + opt('bought', 'Bought one in the last 12 months', s.mode === 'bills' ? 'We’ll find its charging in your bills, so it’s counted once and your plant isn’t oversized.' : 'We’ll account for charging in your usual bill so it’s counted once.')
       + opt('planning', 'Planning to buy in the next 12 months', 'We’ll size your plant to charge it from the sun from day one.')
       + opt('none', 'No EV plans yet', 'We’ll size for your home today and leave room to add panels later.') + '</div>';
     if (s.evPlan === 'bought') {
       const n = evMonthsInBills();
       h += `<div class="card ev-since"><div class="ev-since-q"><label class="f" for="evsince">Which month did you start charging it at home?</label>`
-        + `<p class="fine" id="evsince-note">${s.evSince ? evSinceNote(n) : 'Your bills already include its charging from that month on.'}</p></div>`
+        + `<p class="fine" id="evsince-note">${s.evSince ? evSinceNote(n) : 'We estimate how much charging falls in each bill period from the month you choose.'}</p></div>`
         + `<select id="evsince"><option value=""${s.evSince ? '' : ' selected'} disabled>Choose a month</option>${evMonths().map(m => `<option value="${m.v}"${m.v === s.evSince ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>`;
     }
     return h;
   }
-  const evSinceNote = n => n ? `About ${n} month${n === 1 ? '' : 's'} of its charging ${n === 1 ? 'is' : 'are'} already in your bills. We add only the rest of the year.` : 'Its charging isn’t in your bills yet, so we add a full year.';
+  const evSinceNote = () => s.mode === 'bills'
+    ? 'We estimate the start at mid-month and split that bill by its dates.'
+    : 'For this quick estimate, we count charging from the next bill after that month.';
   function futureSection(r) {
     let h = '<section id="future" class="future-section" aria-labelledby="future-title"><h2 id="future-title">Plan for what’s next</h2><p class="lede">Thinking about an EV or new appliances? Add them below so your solar estimate covers what’s coming.</p>';
     h += '<section class="future-group" aria-labelledby="future-ev"><h2 id="future-ev">Do you have an electric vehicle, or plan to get one?</h2>';
     h += evPlanBlock();
     if (hasEv()) h += '<h3 class="ev-q">Car or scooter, and about how many km a day?</h3><div class="card pk-card ev-group">' + vehicleBlock('car') + vehicleBlock('bike') + '</div>'; // one card, car then scooter
+    if (hasEv() && r && r.usage.evUnitsYear > 0) {
+      const billedEv = (r.usage.evBillUnits || []).reduce((sum, units) => sum + units, 0);
+      h += `<div class="ev-usage-summary"><div><small>Home use${s.mode === 'bills' ? ' from your bills' : ''}</small><strong>${num(r.usage.nowUnitsYear)} <span>units/year</span></strong></div><div><small>EV charging for a full year</small><strong>${num(r.usage.evUnitsYear)} <span>units/year</span></strong></div>${s.evPlan === 'bought' && billedEv > 0 ? `<p>${s.mode === 'bills' ? `${num(billedEv)} EV units are already in your bills.` : `We estimate ${num(billedEv)} EV units in the bills after charging began.`} We count them with the EV, so they are not added to home use twice.</p>` : ''}</div>`;
+      if (r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK')) h += '<p class="ev-usage-warning" role="alert"><b>Please check your EV details.</b> Its estimated home charging is high compared with your bills. Confirm your daily distance and whether you charge it at home before requesting a quote.</p>';
+    }
     h += '</section>';
-    h += '<section class="future-group" aria-labelledby="future-appliances"><h2 id="future-appliances">Adding new appliances?</h2><p class="fine">Pick any AC, induction stove, or geyser you plan to add. Your current appliances are already covered by your bill.</p>';
+    h += '<section class="future-group" aria-labelledby="future-appliances"><h2 id="future-appliances">Adding new appliances?</h2><p class="fine">Pick any AC, induction stove, or geyser you plan to add. Your current appliances are already covered by your bill.</p><p class="fine future-help">Planning another appliance? Tell us during your free site visit, and we’ll size your final system for it.</p>';
     h += '<div class="card pk-card app-card">' + acBlock() + indBlock() + heatBlock() + '</div></section>';
     h += `<p class="fine" id="effect">${r ? effectLine(r) : ''}</p>`;
     return h + '</section>';
@@ -282,7 +304,7 @@
   function acBlock() {
     const a = C.appliances, rows = a.ac.map((o, i) => ({ o, i })).filter(x => s.ac[x.i] > 0);
     let h = `<div class="app-part ac-card"><div class="card-head"><h3>Air conditioners</h3><span class="fine">Only new ones you’ll add</span></div>`;
-    h += `<p class="pk-q">What size of AC? Pick by the room it cools. Tap a size again to add another.</p>`;
+    h += `<p class="pk-q">What size of AC? Pick by the room it cools.</p>`;
     h += `<div class="pk-cats">${a.ac.map((o, i) => sizeChoice('ac', i, { title: tons(o), sub: o.room, cap: s.ac[i] > 0 ? `${s.ac[i]} added` : '', draw: DRAW.ac, scale: [0.78, 0.92, 1.06][i], on: s.ac[i] > 0 })).join('')}</div>`;
     // the ACs chosen so far, below the sizes: count with −/+, × removes that size
     if (rows.length) h += `<div class="pk-list ac-list">${rows.map(({ o, i }) => `<div class="pk-row" id="row-ac-${i}"><span class="pk-ph">${drawing(DRAW.ac, [0.78, 0.92, 1.06][i])}</span><div class="pk-row-txt"><p class="pk-kicker">${UI.check}<span>${tons(o)}</span></p><b>${tons(o)} AC</b><small>${esc(o.room)}</small></div><div class="pk-row-n"><span class="fine">How many?</span><div class="stepper"><button type="button" data-ac="${i}" data-d="-1" aria-label="One fewer ${o.label} AC">−</button><output aria-live="polite">${s.ac[i]}</output><button type="button" data-ac="${i}" data-d="1" aria-label="One more ${o.label} AC">+</button></div></div>${clearButton('ac', `${tons(o)} AC`, i)}</div>`).join('')}</div>`;
@@ -350,6 +372,7 @@
 
   function screen5(r) {
     let h = head('Your solar plan', 'Based on the usage and additions you shared. We’ll confirm the system and price after a site visit. Download it as a PDF from the button below.');
+    if (r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK')) h += '<p class="ev-usage-warning" role="alert"><b>EV estimate needs checking.</b> The charging estimated from your distance is high compared with your bills. Please confirm your distance and home charging before requesting a quote.</p>';
     // The same sheet as the printed report (report(), .p1-* CSS), scaled to the column by fitSheet()
     h += `<div class="plan-sheet" id="sheet">${report(r)}</div>`;
     const phone = SET.contactPhone ? `<p>Or call <b class="nowrap">${esc(SET.contactPhone)}</b></p>` : '';
@@ -357,13 +380,13 @@
     h += `<div class="cta"><div><h2>Ready to see it on your roof?</h2><p>Book a free site visit. We confirm the system and price, then handle the paperwork.</p>${phone}</div><button type="button" class="btn go" data-act="visit">Contact us to get a free site visit</button></div>`;
     // Back, then Download and Share right beside it. A shared (read-only) plan has nothing to go back to.
     h += `<div class="actions" style="margin-top:0">${sharedReadOnly ? '' : '<button type="button" class="btn plain" data-act="back" aria-label="Back to your usage, EVs and appliances">← Back</button>'}<button type="button" class="btn go near" data-act="pdf">Download Plan</button><button type="button" class="btn plain near" data-act="share">${UI.share}<span>Share Plan</span></button></div>`
-      + `<p class="fine share-status" id="sharestatus" role="status">${API.enabled ? `Sharing sends the PDF and a link to this plan. The link works for ${SHARE_DAYS} days.` : ''}</p>`;
+      + `<p class="fine share-status" id="sharestatus" role="status">${API.enabled ? `Share the link to this final plan. Warning: it expires in ${SHARE_DAYS} days.` : ''}</p>`;
     h += `<details><summary>How we worked this out</summary><ul>
       <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : s.mode === 'units' ? 'the units you entered, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
-      <li>Size: units a year ÷ ${num(C.sizingYield)} units per kW, rounded up to whole ${C.defaultPanelW} W panels, capped at ${maxPanels()} panels to stay within the ${C.systemCapKw} kW limit for the lowest network charge.</li>
-      <li>Savings: ${num(C.districts[r.district].yield)} units per kW a year (${esc(r.district)}, PVGIS). Bill after solar = tariff on the units solar doesn’t cover + ₹${C.pricing.networkRateUpTo10Kw.toFixed(2)} network charge per unit generated.</li>
-      <li>Price: ${inr(C.pricing.dcrPricePerKw)} per kW for DCR systems up to ${C.pricing.dcrMaxKw} kW, ${inr(C.pricing.nonDcrPricePerKw)} per kW above. Subsidy: ${inr(C.pricing.subsidyFirstKwRate)} per kW for the first 2 kW and ${inr(C.pricing.subsidyThirdKwRate)} for the third, DCR only.</li>
-      <li>Payback = what you pay ÷ yearly saving. It leaves out financing, panel ageing, maintenance and future tariff changes.</li>
+      <li>Size: yearly units with a ${num(C.pricing.sizingLoadBufferPct * 100)}% sizing margin, rounded to whole ${C.defaultPanelW} W panels.</li>
+      <li>Savings: ${num(C.sizingYield)} units per kW a year. We price each bill separately, include solar credit carried between bills, and add the network charge.</li>
+      <li>Price and subsidy: your plan uses the current reference prices and eligible DCR subsidy. We confirm the final amount after a site visit.</li>
+      <li>Simple payback divides your net cost by today's annual saving. The money-back estimate includes the reference EB rate increase.</li>
       <li>Rates version ${esc(r.configVersion)}. Tariffs, subsidy and network charges change; your quote confirms the rates on the day.</li></ul></details>`;
     return h;
   }
@@ -425,7 +448,8 @@
   const flagOf = (r, code) => r.flags.find(f => f.code === code);
   function moneyChart(cost, save, pb, years) {
     const W = 640, H = 180, l = 6, rr = 6, t = 26, b = 44;
-    const end = save * years - cost, lo = -cost, hi = Math.max(end, 0);
+    const totalAt = yr => save * (C.pricing.tariffEscalationRate ? (Math.pow(1 + C.pricing.tariffEscalationRate, yr) - 1) / C.pricing.tariffEscalationRate : yr) - cost;
+    const end = totalAt(years), lo = -cost, hi = Math.max(end, 0);
     const y = v => t + (hi - v) / (hi - lo || 1) * (H - t - b), x = yr => l + yr / years * (W - l - rr);
     const zero = y(0), crossX = x(Math.min(pb, years));
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="rb-chart" role="img" aria-label="Money back in year ${pb.toFixed(1)}">`;
@@ -433,7 +457,7 @@
     if (pb < years) svg += `<path d="M${crossX} ${zero}L${x(years)} ${y(end)}L${x(years)} ${zero}Z" class="pos"/>`;
     for (let yr = 0; yr <= years; yr++) svg += `<line x1="${x(yr)}" x2="${x(yr)}" y1="${zero - 3}" y2="${zero + 3}" class="axis"/>`;
     svg += `<line x1="${x(0)}" x2="${x(years)}" y1="${zero}" y2="${zero}" class="axis"/>`;
-    svg += `<line x1="${x(0)}" y1="${y(lo)}" x2="${x(years)}" y2="${y(end)}" class="ln"/>`;
+    svg += `<polyline points="${Array.from({ length: years + 1 }, (_, yr) => `${x(yr)},${y(totalAt(yr))}`).join(' ')}" class="ln" fill="none"/>`;
     svg += `<text x="${x(0)}" y="${y(lo) + 18}" class="k neg-t">−${lakh(cost)} you pay</text>`;
     if (pb <= years) svg += `<circle cx="${crossX}" cy="${zero}" r="6" class="dot"/><text x="${crossX > W * .68 ? crossX - 10 : crossX + 10}" y="${zero + 18}" text-anchor="${crossX > W * .68 ? 'end' : 'start'}" class="k">Money back: year ${pb.toFixed(1)}</text>`;
     if (end > 0) svg += `<text x="${x(years) - 2}" y="${y(end) - 9}" text-anchor="end" class="k">+${lakh(end)} by year ${years}</text>`;
@@ -443,21 +467,26 @@
 
   function report(r) {
     const m = r.money, sol = r.solar, inv = r.inverter, u = r.usage;
+    const reportLogo = document.querySelector('.brand img').getAttribute('src');
     const sunH = sol.kwp ? sol.generationYear / sol.kwp / 365 : 0;
     const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     const billCount = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').length : 0;
-    const billNow = u.nowCostYear / 6, billBase = m.baselineYear / 6, billAfter = m.billAfter2m;
-    const extra = u.evUnitsYear + u.appUnitsYear, pb = m.paybackYears;
+    const billNow = inputs().usage.costYear / 6, homeBillNow = u.nowCostYear / 6, billBase = m.baselineYear / 6, billAfter = m.billAfter2m;
+    const extra = u.evUnitsYear + u.appUnitsYear, pb = m.moneyBackYears ?? m.paybackYears ?? null;
     const sec = (n, title) => `<h3 class="p1-label"><i>${n}</i>${title}</h3>`;
-    const billRows = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').map((b, i) => ({ units: +b.units, label: b.date ? new Date(b.date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : `Bill ${i + 1}` })).filter(b => Number.isFinite(b.units) && b.units >= 0) : [];
-    const sampleRows = billRows.length ? billRows : [{ units: Math.round(u.nowUnitsYear / 6), label: 'Typical' }];
+    const billRows = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').map((b, i) => ({ units: +b.units, home: u.homeBillUnits?.[i] ?? +b.units, ev: u.evBillUnits?.[i] ?? 0, label: b.date || b.periodTo ? new Date((b.date || b.periodTo) + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : `Bill ${i + 1}` })).filter(b => Number.isFinite(b.units) && b.units >= 0) : [];
+    // Amount and units entries repeat one typical bill across six estimated months in the selected billing cycle.
+    const sampleRows = billRows.length ? billRows : Array.from({ length: 6 }, (_, i) => ({ units: (u.homeBillUnits?.[i] ?? u.nowUnitsYear / 6) + (u.evBillUnits?.[i] ?? 0), home: u.homeBillUnits?.[i] ?? u.nowUnitsYear / 6, ev: u.evBillUnits?.[i] ?? 0, label: inputs().usage.billMonths?.[i] ? new Date(inputs().usage.billMonths[i] + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : '' }));
     const maxBill = Math.max(1, ...sampleRows.map(b => b.units));
-    const bars = `<div class="p1-usage-bars${billRows.length ? '' : ' estimated'}">${sampleRows.slice(-6).map(b => `<div><i style="height:${Math.max(3, Math.round(b.units / maxBill * 18))}mm"></i><span>${esc(b.label)}</span></div>`).join('')}</div>`;
+    const evAlreadyInBills = sampleRows.reduce((sum, b) => sum + b.ev, 0);
+    const bars = `<div class="p1-chart-title">Units per 2-month bill${billRows.length ? '' : ' (estimated)'}${evAlreadyInBills > 0 ? ' · dark green = EV charging' : ''}</div><div class="p1-usage-bars${billRows.length ? '' : ' estimated'}">${sampleRows.slice(-6).map(b => `<div><i style="height:${Math.min(11, Math.max(2, Math.round(b.units / Math.max(3000, maxBill) * 11)))}mm"><span class="p1-ev-slice" style="height:${Math.min(100, b.ev / Math.max(b.units, 1) * 100)}%"></span></i><span>${esc(b.label)}</span></div>`).join('')}</div>`;
     const additions = r.extras.ev.map(e => {
       const bucket = C.ev[e.type].find(b => b.id === e.bucket) || C.ev[e.type][0];
       const title = bucket.label;
       const battery = bucket.battery ? `, ${bucket.battery[0].toLowerCase() + bucket.battery.slice(1)} battery` : '';
-      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW charger${e.inBillsMonths ? ` / ${e.inBillsMonths} month${e.inBillsMonths === 1 ? '' : 's'} in your bills` : ''}</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
+      const since = inputs().evs.find(inputEv => inputEv.type === e.type)?.chargingSince;
+      const sinceLabel = since && /^\d{4}-\d{2}$/.test(since) ? ` / charging since ${new Date(since + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}` : '';
+      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW charger${sinceLabel}</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
     });
     if (u.appUnitsYear) {
       const picks = [];
@@ -468,6 +497,10 @@
       additions.push(`<div class="p1-add"><span class="p1-add-icon">${s.ac.some(n => n > 0) || !picks.length ? IC.ac : IC.plug}</span><div><b>New appliances</b><span>${esc(what)}</span></div><strong>+${num(u.appUnitsYear)}</strong></div>`);
     }
     if (!additions.length) additions.push('<p class="p1-no-add">No new electric loads added.</p>');
+    const evHeading = u.evUnitsYear ? (s.evPlan === 'bought' ? 'Your electric vehicle' : 'Your new electric vehicle') : 'Your new electric needs';
+    const evKind = r.extras.ev.length === 1 ? (r.extras.ev[0].type === 'car' ? 'car' : 'scooter') : 'EVs';
+    const evBillDetails = sampleRows.filter(b => b.ev > 0).map(b => `${num(b.ev)} in ${esc(b.label)}`);
+    const evSummary = evAlreadyInBills > 0 ? `<p class="p1-ev-summary">${billRows.length ? `Your bills show ${num(billRows.reduce((sum, b) => sum + b.units, 0))} units. About <b>${num(evAlreadyInBills)}</b> were your ${evKind} charging${evBillDetails.length <= 2 ? ` (${evBillDetails.join(' and ')}; dark green below)` : ' (dark green below)'}. We take those out here and count the ${evKind} in box 2.` : `About <b>${num(evAlreadyInBills)} units</b> in your estimated bills were ${evKind} charging (dark green below). We take those out here and count the ${evKind} in box 2.`}</p>` : '';
     const segs = [['Home', u.nowUnitsYear, 'home']];
     r.extras.ev.forEach(e => segs.push([e.type === 'car' ? 'Car' : 'Bike', e.kwhYear, e.type]));
     if (u.appUnitsYear) segs.push(['Appliances', u.appUnitsYear, 'app']);
@@ -486,21 +519,23 @@
     const billBar = (label, value, type) => `<div class="p1-bill-row ${type}"><span>${label}</span><div><i class="${type}" style="width:${Math.max(1.5, value / ceiling * 100)}%"></i></div><strong>${inr(value)}</strong></div>`;
     const withLoadsLabel = u.evUnitsYear && !u.appUnitsYear ? 'With EVs, no solar' : 'With new loads, no solar';
     const years = 10;
-    const after = m.savingYear * 10 - m.netCost;
+    const after = m.gain10Year ?? (m.savingYear * 10 - m.netCost);
     const footSource = billCount ? `your last ${billCount} EB ${billCount === 1 ? 'bill' : 'bills'}` : s.mode === 'bills' ? 'your saved EB usage' : s.mode === 'units' ? `your usual ${num(s.units)} units every 2 months` : `your usual EB bill of ${inr(s.amount)}`;
     const meta = `<div class="p1-meta">${s.name.trim() ? `<b>${esc(s.name.trim())}</b>` : '<b>Your solar plan</b>'}<span>${s.mode === 'bills' && s.service ? `Service no. ${esc(svcFmt(s.service))} / ` : ''}${today}</span></div>`;
+    const reportContact = SET.contactPhone ? `<a class="p1-contact" href="tel:+${esc(SET.contactPhone.replace(/\D/g, ''))}" aria-label="Call Nexpod at ${esc(SET.contactPhone)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.9L7 10a16 16 0 0 0 7 7l1.6-2a2 2 0 0 1 1.9-.6l2.8.5a2 2 0 0 1 1.7 2z"/></svg><span><b>Questions? Call us</b><small>${esc(SET.contactPhone)}</small></span></a>` : '';
     const maintenance = C.report && C.report.freeMaintenanceYears;
-    const microAddOn = C.report && C.report.microInverterAddOn;
+    const supplierPair = (C.inverterCost || []).find(x => x.kw === inv.kw && x.phase === inv.phase);
+    const microAddOn = m.microInverterAddOn ?? (supplierPair && supplierPair.deyeCost != null && supplierPair.hoymilesCost != null ? Math.round((supplierPair.hoymilesCost - supplierPair.deyeCost) * (1 + C.pricing.microGstRate) * (1 + C.pricing.microMarkupRate) / 100) * 100 : null);
     const microBrand = C.report && C.report.microInverterBrand;
     const subsidyBox = m.subsidy > 0 ? `<div class="p1-subsidy"><div class="p1-subsidy-title">GOVERNMENT SUBSIDY</div><div class="p1-subsidy-row"><span>Subsidy after approval</span><strong>−${inr(m.subsidy)}</strong></div><p>We help you apply. The subsidy is released after installation and verification, subject to scheme eligibility and bank or loan rules.</p></div>` : '';
     return `<div class="p1-page">
-      <header class="p1-head"><img src="assets/nexpod-logo-dark.png" alt="Nexpod">${meta}</header>
+      <header class="p1-head"><img src="${reportLogo}" alt="Nexpod"><div class="p1-head-right">${meta}${reportContact}</div></header>
       <div class="p1-banner"><div><span>Your saving every year</span><strong>${inr(m.savingYear)}</strong></div><div class="right"><strong>${pb === null ? 'N/A' : pb.toFixed(1) + ' years'}</strong><span>to get full money back</span></div></div>
       <div class="p1-benefits"><div><b>Planned for today and tomorrow</b><span>Sized from your usage, with room for your future needs.</span></div><div><b>We do everything, start to finish</b><span>Fitting, EB approval, net meter and subsidy help.</span></div><div><b>We stay with you after installation</b><span>Support a call away, and solar output on your phone.</span></div><div><b>Top brands, no shortcuts</b><span>${esc(inv.brand)} inverter, ${esc(sol.panelType)} panels and certified cables.</span></div></div>
-      <section class="p1-card p1-usage"><div>${sec(1, 'Your electricity use now')}<div class="p1-main">${num(u.nowUnitsYear)}<small>units per year</small></div><p>${inr(billNow)} per EB bill (2 months) / ${inr(u.nowCostYear)} per year</p>${bars}</div><div>${sec(2, extra ? 'Your new electric needs' : 'Your future energy needs')}<div class="p1-main">+${num(extra)}<small>units per year</small></div><p>Added to your current annual usage</p><div class="p1-additions">${additions.join('')}</div></div></section>
+      <section class="p1-card p1-usage"><div>${sec(1, 'Your electricity use now')}<div class="p1-main">${num(u.nowUnitsYear)}<small>units per year, home only</small></div><p>${inr(homeBillNow)} per 2 months for home use / ${inr(u.nowCostYear)} per year</p>${evSummary}${bars}</div><div>${sec(2, evHeading)}<div class="p1-main">+${num(u.evUnitsYear || extra)}<small>units per year</small></div><p>${u.evUnitsYear ? 'Estimated full-year EV charging' : 'Added to your current annual usage'}${u.evUnitsYear && u.appUnitsYear ? ` · New appliances: +${num(u.appUnitsYear)} units/year` : ''}</p><div class="p1-additions">${additions.join('')}</div></div></section>
       <section class="p1-card p1-plan"><div class="p1-total-block">${sec(3, 'Total units you need')}${stack}</div><div class="p1-plan-cols"><div>${sec(4, 'Your solar plant')}<div class="p1-main">${sol.kwp.toFixed(1)} kW</div><p class="p1-tags"><span>${sol.panels} x ${sol.panelW} W ${sol.panelType} panels</span><span>${inv.kw} kW ${inv.phase}-phase ${esc(inv.brand)} inverter</span></p><p class="p1-mini">${num(r.roof.sqft)} sq ft roof space</p>${flow}<div class="p1-stats"><span><b>${sunH.toFixed(1)} hours</b> good sun/day</span><span><b>${num(sol.generationYear / 365)} units</b> made/day</span><span><b>${num(sol.generationYear)} units</b> made/year</span></div>${caveats.length ? `<p class="p1-mini p1-caution">${esc(caveats.join(' '))}</p>` : ''}${room > 0 ? `<p class="p1-room">Space for ${room} more ${room === 1 ? 'panel' : 'panels'}</p>` : ''}</div><div>${sec(5, 'Your price')}<div class="p1-price"><strong>${inr(m.price)}</strong><span>you pay</span></div>${m.subsidy > 0 ? `<p class="p1-after">${inr(m.netCost)} after subsidy</p>` : ''}<p>Full turnkey price. Panels, inverter, structure, wiring and fitting included.${maintenance ? ` ${maintenance} ${maintenance === 1 ? 'year' : 'years'} free maintenance.` : ''}</p>${microAddOn ? `<p class="p1-micro">+ ${inr(microAddOn)} for ${esc(microBrand || 'micro')} micro inverter</p>` : ''}${subsidyBox}</div></div></section>
-      <section class="p1-card p1-outcome"><div>${sec(6, 'Your EB bill every 2 months')}<div class="p1-billbars">${billBar('Now', billNow, 'now')}${extra ? billBar(withLoadsLabel, billBase, 'base') : ''}${billBar('With Nexpod solar', billAfter, 'solar')}</div><div class="p1-bill-note"><div><b>${inr(m.residualBillYear / 6)}</b><span>${m.residualBillYear < 1 ? 'for units, because solar makes all your units' : 'for units solar cannot cover'}</span></div><div><b>${inr(m.networkChargeYear / 6)}</b><span>grid charge to TNPDCL: \u20b9${C.pricing.networkRateUpTo10Kw.toFixed(2)} for each unit your solar plant makes.</span></div></div></div><div class="p1-pay"><div>${sec(7, 'Your money back')}<h2>${pb === null ? 'Savings every year' : `Full money back in <em>${pb.toFixed(1)} years</em>.`}${after > 0 ? ` After that, <em>${lakh(after)}</em> extra saving in 10 years.` : ''}</h2><p>At today's EB rates. Higher future rates could shorten payback.</p></div>${moneyChart(m.netCost, m.savingYear, pb === null ? years + 1 : pb, years)}</div></section>
-      <footer class="p1-foot">Based on ${esc(footSource)}, ${sunH.toFixed(1)} hours of sun per day (${esc(r.district)}) and today's EB rates. Final price after site visit.</footer>
+      <section class="p1-card p1-outcome"><div>${sec(6, 'Your EB bill every 2 months')}<div class="p1-billbars">${billBar('Now', billNow, 'now')}${extra ? billBar(withLoadsLabel, billBase, 'base') : ''}${billBar('With Nexpod solar', billAfter, 'solar')}</div><div class="p1-bill-note"><div><b>${inr(m.residualBillYear / 6)}</b><span>${m.residualBillYear < 1 ? 'for units, because solar makes all your units' : 'for units solar cannot cover'}</span></div><div><b>${inr(m.networkChargeYear / 6)}</b><span>grid charge to TNPDCL: \u20b9${C.pricing.networkRateUpTo10Kw.toFixed(2)} for each unit your solar plant makes.</span></div></div></div><div class="p1-pay"><div>${sec(7, 'Your money back')}<h2>${pb === null ? 'Savings every year' : `Full money back in <em>${pb.toFixed(1)} years</em>.`}${after > 0 ? ` After that, <em>${lakh(after)}</em> extra saving in 10 years.` : ''}</h2><p>Assumes EB rates rise by ${(C.pricing.tariffEscalationRate * 100).toFixed(1)}% each year.</p></div>${moneyChart(m.netCost, m.savingYear, pb === null ? years + 1 : pb, years)}</div></section>
+      <footer class="p1-foot">Based on ${esc(footSource)}, ${sunH.toFixed(1)} hours of sun per day and EB rates going up ${(C.pricing.tariffEscalationRate * 100).toFixed(1)}% per year. Final price after site visit.${flagOf(r, 'EV_IN_BILLS_CHECK') ? ' EV home-charging estimate needs confirmation before quoting.' : ''}</footer>
     </div>`;
   }
 
@@ -515,9 +550,9 @@
     fit(); sheetRO = new ResizeObserver(fit); sheetRO.observe(wrap);
   }
 
-  /* ---------- Download PDF / Share PDF: the same sheet as on screen, as an A4 PDF file (pdf.js) ---------- */
+  /* ---------- Download the A4 report; share the final-page link separately ---------- */
   const pdfName = () => { const who = s.name.trim(); return 'Nexpod-Solar-Plan' + (who ? '-' + who.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') : '') + '.pdf'; };
-  // Built once per sheet: a second tap (e.g. Share after Download, or "Tap again to share") reuses the file
+  // Built once per sheet so repeat downloads reuse the file.
   let pdfCache = { html: '', blob: null };
   async function planPdf(r) {
     const html = report(r);
@@ -540,41 +575,38 @@
   // The plan's link (?code=…), valid SHARE_DAYS days. Waits for the share code the plan screen asked for; '' without a backend.
   async function planLink(r) {
     if (!API.enabled) return '';
+    if (sharedPlanData && Date.now() - shareState.at >= SHARE_DAYS * 864e5) return '';
     if (!sharedPlanData) ensureShare(r);
     for (let i = 0; i < 80 && shareState.status === 'loading'; i++) await new Promise(ok => setTimeout(ok, 100));
     return shareState.status === 'ready' && shareState.code ? shareUrl(shareState.code) : '';
   }
   const linkUntil = () => new Date((shareState.at || Date.now()) + SHARE_DAYS * 864e5).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  // Share PDF: the phone's own share sheet (WhatsApp, Gmail, Drive…) with the PDF attached and the link in the message.
-  // Without a share sheet (most desktops): download the PDF and copy the link.
-  function sharePdf(btn) {
+  // Share only the saved final-page URL. Desktop browsers copy it to the clipboard.
+  function shareLink(btn) {
     const { r } = compute(); if (!r) return;
     const say = t => { const el = $('sharestatus'); if (el) el.textContent = t; };
-    return busy(btn, 'Preparing…', async () => {
-      let file, link = '';
+    return busy(btn, 'Preparing link…', async () => {
+      const link = await planLink(r);
+      if (!link) { say(shareState.error || 'Could not create the plan link. Please try again.'); return; }
+      const until = linkUntil();
       try {
-        file = new File([await planPdf(r)], pdfName(), { type: 'application/pdf' });
-        link = await planLink(r);
-      } catch { say('Your plan could not be turned into a PDF here. Use Download PDF instead.'); return; }
-      const until = link ? linkUntil() : '';
-      const text = link ? `My Nexpod solar plan. View it online (link valid for ${SHARE_DAYS} days, until ${until}): ${link}` : 'My Nexpod solar plan.';
-      try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ title: 'Nexpod Solar Plan', text, files: [file] });
-        else if (navigator.share) { await navigator.share(link ? { title: 'Nexpod Solar Plan', text, url: link } : { title: 'Nexpod Solar Plan', text }); window.NexpodPdf.save(file, file.name); }
-        else {
-          window.NexpodPdf.save(file, file.name);
-          let copied = false;
-          if (link) try { await navigator.clipboard.writeText(link); copied = true; } catch { /* clipboard blocked */ }
-          say(link ? `PDF downloaded. ${copied ? 'Link copied' : 'Link'}: ${link} (valid until ${until}).` : 'PDF downloaded. Attach it to a message or email to share it.');
+        if (navigator.share) {
+          await navigator.share({ title: 'Nexpod Solar Plan', text: `View my solar plan. This link expires in ${SHARE_DAYS} days (on ${until}).`, url: link });
+          say(`Plan link shared. It expires on ${until}.`);
           return;
         }
-        say(link ? `Shared. The link works until ${until}.` : '');
       } catch (e) {
         if (e && e.name === 'AbortError') return; // the share sheet was closed
-        // The PDF took longer than the browser allows after a tap: it's ready now, so one more tap opens the sheet
-        if (e && e.name === 'NotAllowedError') { say('Your PDF is ready. Tap Share PDF again to send it.'); return; }
-        say('Sharing didn’t work in this browser. Use Download PDF instead.');
       }
+      let copied = false;
+      try { await navigator.clipboard.writeText(link); copied = true; } catch { /* clipboard unavailable */ }
+      if (!copied) {
+        const field = document.createElement('textarea');
+        field.value = link; field.style.position = 'fixed'; field.style.left = '-9999px';
+        document.body.appendChild(field); field.select();
+        try { copied = document.execCommand('copy'); } catch { /* copying unavailable */ } finally { field.remove(); }
+      }
+      say(copied ? `Plan link copied. It expires on ${until}.` : `Copy this plan's URL from the address bar. It expires on ${until}.`);
     });
   }
 
@@ -679,14 +711,14 @@
       else if (a === 'fetchbills') { showErr(''); fetchBills(); }
       else if (a === 'visit') openLead();
       else if (a === 'pdf') downloadPdf(b);
-      else if (a === 'share') sharePdf(b);
+      else if (a === 'share') shareLink(b);
     } catch (err) { showErr(err.message); }
   });
 
   document.addEventListener('input', e => {
     const x = e.target;
     if (x.id === 'fetchservice') { lookup.service = x.value.replace(/\D/g, '').slice(0, 12); x.value = lookup.service; return; }
-    if (x.id === 'fetchmobile') { lookup.mobile = x.value.replace(/\D/g, '').slice(0, 10); x.value = lookup.mobile; return; }
+    if (x.id === 'fetchmobile') { lookup.mobile = x.value.replace(/\D/g, '').slice(0, 10); x.value = lookup.mobile; if (s.priceAlertOptIn) { s.phone = lookup.mobile; save(); } return; }
     if (x.id === 'amount' || x.id === 'amountr') {
       s.amount = x.value === '' ? NaN : +x.value;
       if (x.id === 'amountr') $('amount').value = x.value; else if (isFinite(s.amount)) $('amountr').value = Math.min(30000, Math.max(500, s.amount));
@@ -719,13 +751,31 @@
   document.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'fetchconsent') lookup.consent = x.checked;
+    if (x.id === 'pricealert') {
+      const oldCode = !x.checked && s.priceAlertOptIn && shareState.status === 'ready' ? shareState.code : '';
+      let oldPhone = s.phone;
+      if (oldCode) try { oldPhone = JSON.parse(shareState.key).priceAlertContact?.phone || oldPhone; } catch { /* use current phone */ }
+      s.priceAlertOptIn = x.checked;
+      if (x.checked && s.mode === 'bills' && lookup.mobile) s.phone = lookup.mobile;
+      save();
+      if (oldCode && API.enabled) API.withdrawPriceAlert(oldCode, oldPhone).then(() => {
+        if (shareState.code === oldCode) {
+          Object.assign(shareState, { key: '', code: '', status: 'idle', error: '', at: 0 });
+          try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ }
+          syncBrowserUrl();
+        }
+      }).catch(() => {
+        if (!s.priceAlertOptIn) { s.priceAlertOptIn = true; save(); render(); }
+        showErr('Could not turn off price updates. Please try again or contact us.');
+      });
+    }
     if (x.id === 'evsince') { s.evSince = x.value; const note = $('evsince-note'); if (note) note.textContent = evSinceNote(evMonthsInBills()); showErr(''); live(); }
   });
 
-  // Sharing saves an anonymous plan. Contact details are submitted only with a site-visit request.
+  // Sharing saves contact details only when the customer opts in to price updates.
   const SHARE_KEY = KEY + '-share';
-  // Shared plan links stop working after SHARE_DAYS days (sent to the server as expiresInDays; checked again when a link is opened)
-  const SHARE_DAYS = SET.shareLinkDays || 15;
+  // The backend and the page both reject shared plan links after 15 days.
+  const SHARE_DAYS = 15;
   const shareState = { key: '', code: '', status: 'idle', error: '', at: 0 };
   try {
     const saved = JSON.parse(sessionStorage.getItem(SHARE_KEY));
@@ -745,8 +795,8 @@
   function fetchCard() {
     return `<div class="card fetch-card"><h3>Get your bills automatically</h3><p class="fine">Enter your TNPDCL service number and registered mobile number. We will find up to six bills covering about a year.</p>`
       + `<div class="two fetch-fields"><label class="f" for="fetchservice">Service number<input id="fetchservice" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Number on your TNPDCL bill" value="${esc(lookup.service || s.service)}" ${lookup.busy ? 'disabled' : ''}></label>`
-      + `<label class="f" for="fetchmobile">Registered mobile number<input id="fetchmobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(lookup.mobile)}" ${lookup.busy ? 'disabled' : ''}></label></div>`
-      + `<label class="check fetch-consent"><input type="checkbox" id="fetchconsent" ${lookup.consent ? 'checked' : ''} ${lookup.busy ? 'disabled' : ''}> I authorize Nexpod to retrieve my TNPDCL invoices for this estimate.</label>`
+      + `<label class="f" for="fetchmobile">Registered mobile number<input id="fetchmobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(lookup.mobile || s.phone)}" ${lookup.busy ? 'disabled' : ''}></label></div>`
+      + `<label class="check fetch-consent"><input type="checkbox" id="fetchconsent" ${lookup.consent ? 'checked' : ''} ${lookup.busy ? 'disabled' : ''}><span>I authorize Nexpod to retrieve my TNPDCL invoices for this estimate.</span></label>${priceAlertChoice()}`
       + `<div class="fetch-actions"><button type="button" class="btn go" data-act="fetchbills" ${lookup.busy ? 'disabled' : ''}>${lookup.busy ? 'Finding bills…' : 'Find my bills'}</button></div>`
       + `<p role="status" class="fetch-status ${lookup.error ? 'err' : 'fine'}">${esc(lookup.error || lookup.message)}</p><p class="fine fetch-help">If bills cannot be found, choose “I know my bill amount” or “I know my units” above.</p></div>`;
   }
@@ -766,6 +816,8 @@
     const ph = String(pick(c, 'phase') || '').toLowerCase();
     const bills = (Array.isArray(res.bills) ? res.bills : []).map(b => ({
       date: iso(pick(b, 'date', 'billDate', 'assessmentDate')),
+      periodFrom: iso(pick(b, 'periodFrom')),
+      periodTo: iso(pick(b, 'periodTo')),
       units: numv(pick(b, 'units', 'consumption', 'unitsConsumed')),
       amount: numv(pick(b, 'amount', 'billAmount')),
       maxDemandKw: numv(pick(b, 'maxDemandKw', 'maxDemand')),
@@ -790,7 +842,7 @@
 
   // Figures from the backend → the bills, connection, name and service number used for the plan.
   function applyBills(r) {
-    s.bills = Array.from({ length: 6 }, (_, i) => { const b = r.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
+    s.bills = Array.from({ length: 6 }, (_, i) => { const b = r.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '', periodFrom: b.periodFrom || '', periodTo: b.periodTo || '' } : { units: '', amount: '', demand: '' }; });
     s.conn = { sanctioned: r.conn.sanctionedLoadKw > 0 && r.conn.sanctionedLoadKw <= 100 ? String(r.conn.sanctionedLoadKw) : '', phase: r.conn.phase || '', rts: !!r.conn.solarRts };
     // The bill's name and service number win. If the bills have none, keep what the customer typed but drop an old bill's.
     s.name = r.name || (s.name === billWho.name ? '' : s.name);
@@ -812,6 +864,9 @@
       up = { services: found.services, warnings: found.warnings };
       applyBills(found);
       s.usageShown = true;
+      // Keep the verified number for this tab and the saved plan. Price-update
+      // consent remains a separate, optional choice.
+      s.phone = lookup.mobile;
       lookup.mobile = '';
       lookup.message = `Found ${plural(found.bills.length, 'bill', 'bills')}. Please check the readings below.`;
     }).catch(e => {
@@ -823,13 +878,11 @@
   }
 
   // Sub total under the bills table (engine billTotals, the same sums the plan scales to a year):
-  // units and amounts added up (* = an amount worked out from the tariff), the highest max demand, and the average per bill.
+  // units and amounts added up (* = an amount worked out from the tariff).
   function billFoot(rows) {
     const t = E.billTotals(rows.map(x => ({ units: +x.b.units, amount: numOrNull(x.b.amount), maxDemandKw: numOrNull(x.b.demand) })), C);
     if (!t.count) return '';
-    let f = `<tfoot><tr class="bill-sub"><th scope="row">Sub total <span class="rd-tag">${plural(t.count, 'bill', 'bills')}</span></th><td class="n">${num(t.units)}</td><td class="n">${inr(t.amount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n">${t.maxDemandKw !== null ? `${t.maxDemandKw.toFixed(2)} kW <small>highest</small>` : '—'}</td></tr>`;
-    if (t.count > 1) f += `<tr class="bill-avg"><th scope="row">Average per bill</th><td class="n">${num(t.avgUnits)}</td><td class="n">${inr(t.avgAmount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n"></td></tr>`;
-    return f + '</tfoot>';
+    return `<tfoot><tr class="bill-sub"><th scope="row">Sub total <span class="rd-tag">${plural(t.count, 'bill', 'bills')}</span></th><td class="n">${num(t.units)}</td><td class="n">${inr(t.amount)}${t.estimatedAmounts ? '*' : ''}</td><td></td></tr></tfoot>`;
   }
   // Read-only summary of what the backend read. To change a figure, the customer removes or replaces a file.
   function readCard() {
@@ -869,10 +922,12 @@
   }
   function ensureShare(r) {
     if (!API.enabled) { shareState.status = 'unavailable'; return; }
-    const inp = inputs(), key = JSON.stringify({ inputs: inp, configVersion: r.configVersion });
-    if (shareState.key === key && (shareState.status === 'ready' || shareState.status === 'loading')) return;
+    const inp = inputs(), alertContact = s.priceAlertOptIn ? { name: s.name.trim(), phone: s.phone || lookup.mobile } : null;
+    const contact = { name: s.name.trim(), phone: s.phone };
+    const key = JSON.stringify({ inputs: inp, configVersion: r.configVersion, calcRevision: SHARE_CALC_REVISION, contact, priceAlertConsent: s.priceAlertOptIn, priceAlertContact: alertContact });
+    if (shareState.key === key && (shareState.status === 'loading' || shareState.status === 'ready' && Date.now() - shareState.at < SHARE_DAYS * 864e5)) return;
     Object.assign(shareState, { key, code: '', status: 'loading', error: '' });
-    API.sharePlan({ inputs: inp, result: r, mode: s.mode, serviceNo: s.mode === 'bills' ? s.service.replace(/\D/g, '') : undefined, expiresInDays: SHARE_DAYS }).then(res => {
+    API.sharePlan({ inputs: inp, result: { ...r, calcRevision: SHARE_CALC_REVISION }, mode: s.mode, serviceNo: s.mode === 'bills' ? s.service.replace(/\D/g, '') : undefined, contact, priceAlertConsent: s.priceAlertOptIn, priceAlertContact: alertContact }).then(res => {
       if (shareState.key !== key) return;
       if (!res.shareCode) throw new Error('The server did not return a share link.');
       const at = Date.now();
@@ -892,7 +947,7 @@
     go.disabled = false;
     $('leadstatus').textContent = ''; $('leaderr').textContent = '';
     if (s.name && !$('lname').value) $('lname').value = s.name;
-    if (s.mode !== 'bills' && s.phone) $('lphone').value = s.phone;
+    if (s.phone && !$('lphone').value) $('lphone').value = s.phone;
     $('lead').showModal();
   }
   $('closelead').onclick = () => $('lead').close();
@@ -939,6 +994,12 @@
       const made = Date.parse(data.createdAt), ends = data.expiresAt ? Date.parse(data.expiresAt) : made + SHARE_DAYS * 864e5;
       if (isFinite(ends) && Date.now() > ends) throw Object.assign(new Error(`This plan link has expired. Shared links work for ${SHARE_DAYS} days. Please make a new plan.`), { expired: true });
       sharedReadOnly = shareState.code !== incomingCode || s.step !== 5;
+      if (!sharedReadOnly && data.result.calcRevision !== SHARE_CALC_REVISION) {
+        Object.assign(shareState, { key: '', code: '', status: 'idle', error: '', at: 0 });
+        try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ }
+        render(); // Recalculate this tab's plan; published links retain their saved result.
+        return;
+      }
       if (sharedReadOnly) {
         s = fresh();
         s.step = 5;
@@ -959,7 +1020,7 @@
       render();
     } catch (err) {
       const local = s.step === 5 ? compute().r : null;
-      if (shareState.code === incomingCode && local) {
+      if (err.code !== 'SHARE_EXPIRED' && shareState.code === incomingCode && local) {
         sharedPlanData = { inputs: inputs(), result: local };
         render();
         return;

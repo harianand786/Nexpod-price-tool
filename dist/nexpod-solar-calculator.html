@@ -114,7 +114,8 @@ input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;margin:8
 .money-in{position:relative}
 .money-in span{position:absolute;left:16px;top:50%;transform:translateY(-50%);margin-top:4px;font-size:24px;font-weight:700;color:var(--gray-500)}
 .money-in input{font-size:30px;font-weight:800;letter-spacing:-.01em;padding-left:40px;min-height:62px;font-variant-numeric:tabular-nums}
-.check{display:flex;align-items:center;gap:10px;font-weight:500;font-size:14.5px;min-height:44px;cursor:pointer;color:var(--gray-100)}
+.check{display:flex;align-items:center;gap:10px;font-weight:500;font-size:14.5px;line-height:1.45;min-height:44px;cursor:pointer;color:var(--gray-100)}
+.check input{flex:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -156,6 +157,7 @@ input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;margin:8
 .fetch-card .fetch-fields .f{min-width:0}
 .fetch-card .fetch-fields input{display:block;height:56px}
 .fetch-consent{margin-top:20px}
+.price-alert-choice{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .fetch-actions{display:flex;align-items:center;margin-top:18px}
 .fetch-actions .btn{min-width:190px}
 .fetch-status{margin:14px 0 0}
@@ -173,7 +175,6 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bills tfoot th{font-size:14.5px;letter-spacing:0;text-transform:none;color:var(--ink);white-space:nowrap}
 .bills tfoot td{font-weight:700}
 .bills .bill-sub th,.bills .bill-sub td{border-top:2px solid var(--ink);background:var(--accent-12)}
-.bills .bill-avg th,.bills .bill-avg td{font-weight:500;color:var(--gray-300)}
 .bills tfoot small{font-size:11px;font-weight:500;color:var(--gray-300)}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:16px;margin:18px 0}
 .metrics div{border-top:3px solid var(--accent);padding-top:12px}
@@ -371,6 +372,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 .future-group{margin-top:34px;padding-top:26px;border-top:1px solid var(--line)}
 .future-group>h2{margin:0 0 6px}
 .future-group>p{margin:0 0 18px}
+.future-group>p.future-help{margin-top:-12px}
 .future-group>.pk-card{margin-top:14px}
 .future-group>.ev-plan{margin-top:16px}
 /* "Bought one": the month on the left, the optional "another EV" on the right, as wide as the options above */
@@ -445,6 +447,14 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 .pk-badge svg{width:15px;height:15px}
 
 /* Compact EV sizes: reference-based car and scooter silhouettes beside the label. */
+.ev-usage-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px;padding:18px 22px;border:1px solid #d4dfc4;border-radius:14px;background:#f0f4e7}
+.ev-usage-summary>div{display:grid;gap:5px}
+.ev-usage-summary small{color:#596455;font-size:13px}
+.ev-usage-summary strong{color:#4c7023;font-size:23px;line-height:1.15}
+.ev-usage-summary strong span{font-size:13px;font-weight:600}
+.ev-usage-summary p{grid-column:1/-1;margin:0;color:#596455;font-size:14px}
+.ev-usage-warning{margin:14px 0;padding:14px 18px;border:1px solid #d4ae6b;border-radius:12px;background:#fff8e9;color:#65430e;font-size:15px;line-height:1.45}
+.ev-usage-warning b{font-weight:800}
 .ev-group{padding:22px 24px 24px}
 .ev-card>.card-head{margin-bottom:10px}
 .ev-card .pk-q{margin:2px 0 12px}
@@ -609,122 +619,132 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   html:has(body.has-report),body.has-report{background:#fff!important}
   body.has-report .report{font:7pt/1.25 var(--font);color:#171916}
 }
-.plan-sheet{margin:26px 0 8px;font:7pt/1.25 var(--font);color:#171916;overflow-x:auto}
+.plan-sheet{margin:26px 0 8px;font:8pt/1.25 var(--font);color:#171916;overflow-x:auto}
 .plan-sheet .p1-page{height:auto;padding-bottom:5mm;border:1px solid var(--line);border-radius:6px;box-shadow:0 18px 40px -24px rgba(40,44,30,.35)}
+.plan-sheet:not(.pdf-render) .p1-contact{display:none}
 /* Download PDF (pdf.js) draws the sheet at exactly A4, without the on-screen frame */
 .plan-sheet.pdf-render{margin:0;overflow:visible}
 .pdf-render .p1-page{height:297mm;padding-bottom:4mm;border:0;border-radius:0;box-shadow:none}
 @media print{.plan-sheet{display:none}}
-  .p1-page{width:210mm;height:297mm;padding:5.2mm 5.5mm 4mm;background:#fff;overflow:hidden;display:flex;flex-direction:column;gap:1.5mm;break-after:avoid;page-break-after:avoid}
+  .p1-page{width:210mm;height:297mm;padding:5.2mm 5.5mm 4mm;background:#fff;overflow:hidden;display:flex;flex-direction:column;gap:1.2mm;break-after:avoid;page-break-after:avoid}
   .p1-page *{box-sizing:border-box}
   .p1-head{height:12.2mm;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 1.8mm}
   .p1-head img{display:block;width:auto;height:11mm}
-  .p1-meta{text-align:right;font-size:6.5pt;line-height:1.15}
+  .p1-head-right{display:flex;align-items:center;gap:3mm}
+  .p1-meta{text-align:right;font-size:7.2pt;line-height:1.15}
   .p1-meta b,.p1-meta span{display:block}
-  .p1-meta b{font-size:7.5pt;font-weight:800}
+  .p1-meta b{font-size:8.2pt;font-weight:800}
+  .p1-contact{display:flex;align-items:center;gap:1.6mm;min-height:8mm;padding-left:3mm;border-left:1px solid #d7e1c8;color:#37551e;text-decoration:none;white-space:nowrap}
+  .p1-contact svg{width:4mm;height:4mm;flex:none}
+  .p1-contact span,.p1-contact small{display:block}
+  .p1-contact b{font-size:6.7pt;line-height:1.1}
+  .p1-contact small{font-size:7pt;line-height:1.3;font-weight:700}
   .p1-banner{height:21mm;flex:none;display:flex;align-items:center;justify-content:space-between;padding:2.3mm 5mm;background:#80a737;color:#fff}
   .p1-banner span{display:block;font-size:7pt;font-weight:700}
   .p1-banner strong{display:block;font-size:28pt;font-weight:900;line-height:1;letter-spacing:-.025em}
   .p1-banner .right{text-align:right}
-  .p1-benefits{height:14mm;flex:none;display:grid;grid-template-columns:repeat(4,1fr);margin-top:-1.5mm;background:#f2f6ea;border-bottom:1px solid #d4dfc4}
+  .p1-benefits{height:16mm;flex:none;display:grid;grid-template-columns:repeat(4,1fr);margin-top:-1.5mm;background:#f2f6ea;border-bottom:1px solid #d4dfc4}
   .p1-benefits>div{position:relative;padding:2mm 1.4mm 1mm 6.6mm;border-right:1px solid #d4dfc4;overflow:hidden}
   .p1-benefits>div:last-child{border-right:0}
   .p1-benefits>div:before{content:'✓';position:absolute;top:2mm;left:1.8mm;width:3.2mm;height:3.2mm;display:grid;place-items:center;border-radius:50%;background:#80a737;color:#fff;font-size:6pt;font-weight:900}
-  .p1-benefits b,.p1-benefits span{display:block;font-size:5.6pt;line-height:1.12}
+  .p1-benefits b,.p1-benefits span{display:block;font-size:6.3pt;line-height:1.15}
   .p1-benefits b{font-weight:800}
   .p1-benefits span{margin-top:.7mm;color:#5b6452}
   .p1-card{border:1px solid #cfd9bd;border-radius:2.3mm;padding:3.4mm 4.3mm;background:#fff;overflow:hidden;break-inside:avoid}
-  .p1-usage{height:48mm;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .p1-usage{height:52mm;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:0}
   .p1-usage>div:first-child{border-right:1px solid #dce4d0;padding-right:4mm}
   .p1-usage>div:last-child{padding-left:4mm}
-  .p1-label{display:flex;align-items:center;gap:1.4mm;margin:0 0 1.3mm;color:#527b26;font-size:7.1pt;font-weight:800;line-height:1.1}
+  .p1-usage>div:last-child .p1-main{color:#4c7023}
+  .p1-label{display:flex;align-items:center;gap:1.4mm;margin:0 0 1.3mm;color:#527b26;font-size:7.8pt;font-weight:800;line-height:1.1}
   .p1-label i{width:3.8mm;height:3.8mm;display:grid;place-items:center;flex:none;border-radius:50%;background:#7aa634;color:#fff;font-size:6.1pt;font-style:normal}
   .p1-main{font-size:20pt;font-weight:900;letter-spacing:-.025em;line-height:1.05;color:#171916}
-  .p1-main small{margin-left:1.4mm;font-size:7.2pt;font-weight:650;letter-spacing:0}
-  .p1-card p{margin:1.2mm 0 0;font-size:6.5pt;line-height:1.25}
-  .p1-usage-bars{height:24mm;display:flex;align-items:flex-end;gap:1.5mm;margin-top:1.7mm}
+  .p1-main small{margin-left:1.4mm;font-size:7.8pt;font-weight:650;letter-spacing:0}
+  .p1-card p{margin:1.2mm 0 0;font-size:7.2pt;line-height:1.25}
+  .p1-chart-title{margin-top:1.4mm;color:#5b6452;font-size:6.5pt;font-weight:700}
+  .p1-usage-bars{height:14mm;display:flex;align-items:flex-end;gap:1.5mm;margin-top:.8mm}
   .p1-usage-bars>div{height:100%;flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;min-width:0}
-  .p1-usage-bars i{display:block;width:100%;background:#d1d8c4;border-radius:1mm 1mm 0 0}
-  .p1-usage-bars.estimated>div{max-width:22mm}
-  .p1-usage-bars span{display:block;margin-top:.8mm;font-size:5.5pt;color:#5b6452}
+  .p1-usage-bars i{display:block;position:relative;width:100%;background:#d1d8c4;border-radius:1mm 1mm 0 0}
+  .p1-usage-bars i .p1-ev-slice{position:absolute;top:0;left:0;right:0;display:block;margin:0;background:#4c7023;border-radius:1mm 1mm 0 0}
+  .p1-ev-summary{color:#5b6452;font-size:6.5pt!important;line-height:1.15!important}
+  .p1-usage-bars>div>span{display:block;margin-top:.8mm;font-size:6.2pt;color:#5b6452}
   .p1-additions{margin-top:2mm}
   .p1-add{display:grid;grid-template-columns:13mm 1fr auto;align-items:center;gap:1.5mm;margin-top:1.1mm}
   .p1-add-icon svg{width:12mm;height:7mm;color:#80a737}
-  .p1-add b,.p1-add span{display:block;font-size:6.5pt;line-height:1.12}
+  .p1-add b,.p1-add span{display:block;font-size:7.1pt;line-height:1.12}
   .p1-add span{color:#5b6452}
-  .p1-add strong{font-size:7pt;white-space:nowrap}
+  .p1-add strong{font-size:7.5pt;white-space:nowrap}
   .p1-no-add{padding-top:4mm;color:#5b6452}
-  .p1-plan{height:80mm;flex:none}
+  .p1-plan{height:82mm;flex:none}
   .p1-total-block{height:18mm;margin:0 -4.3mm;padding:0 4.3mm;border-bottom:1px solid #e3e8da}
   .p1-total-block .p1-label{margin-bottom:1.2mm}
   .p1-total{display:flex;align-items:center;gap:3mm}
   .p1-stack-wrap{flex:1;min-width:0}
   .p1-stack{height:6.2mm;display:flex;border-radius:.8mm;overflow:hidden}
   /* each segment at least as wide as its label; the room comes out of the bigger segments */
-  .p1-stack span{min-width:max-content;display:flex;align-items:center;padding:0 1.6mm;white-space:nowrap;overflow:hidden;font-size:6.2pt;font-weight:700}
+  .p1-stack span{min-width:max-content;display:flex;align-items:center;padding:0 1.6mm;white-space:nowrap;overflow:hidden;font-size:6.8pt;font-weight:700}
   .p1-stack .home{background:#ccd5c0;color:#171916}
   .p1-stack .car{background:#4c7625;color:#fff}
   .p1-stack .bike{background:#6b8b36;color:#fff}
   .p1-stack .app{background:#9ebd72;color:#171916}
-  .p1-total>strong{white-space:nowrap;font-size:6.5pt}
+  .p1-total>strong{white-space:nowrap;font-size:7.2pt}
   .p1-total>strong b{font-size:16pt}
-  .p1-plan-cols{display:grid;grid-template-columns:1fr 1fr;gap:0;height:55mm}
+  .p1-plan-cols{display:grid;grid-template-columns:1fr 1fr;gap:0;height:56.5mm}
   .p1-plan-cols>div{position:relative;min-width:0}
   .p1-plan-cols>div:first-child{border-right:1px solid #dce4d0;padding-right:4mm}
   .p1-plan-cols>div:last-child{padding-left:4mm}
   .p1-tags{display:flex;gap:.9mm;flex-wrap:wrap}
-  .p1-tags span{display:inline-block;background:#7fa536;color:#fff;padding:.4mm 1mm;border-radius:2mm;font-size:5.7pt;line-height:1.1}
-  .p1-mini{font-size:6pt!important;color:#434b3d}
+  .p1-tags span{display:inline-block;background:#7fa536;color:#fff;padding:.4mm 1mm;border-radius:2mm;font-size:6.3pt;line-height:1.1}
+  .p1-mini{font-size:6.7pt!important;color:#434b3d}
   .p1-flow{display:flex;align-items:flex-start;justify-content:space-between;gap:.7mm;margin-top:2mm}
   .p1-flow>div{width:17%;text-align:center;line-height:1.1}
   .p1-flow>div svg{width:9mm;height:9mm;display:block;margin:0 auto;color:#80a737}
   .p1-flow>svg{width:4mm;height:2.8mm;flex:none;margin-top:3mm;color:#80a737}
-  .p1-flow b,.p1-flow span{display:block;font-size:5.4pt}
+  .p1-flow b,.p1-flow span{display:block;font-size:6pt}
   .p1-flow span{color:#596151}
   .p1-stats{display:flex;gap:2mm;margin-top:1.8mm}
-  .p1-stats span{display:block;flex:1;font-size:5.6pt;line-height:1.12}
-  .p1-stats b{display:block;font-size:7.2pt}
+  .p1-stats span{display:block;flex:1;font-size:6.2pt;line-height:1.12}
+  .p1-stats b{display:block;font-size:7.8pt}
   .p1-caution{margin-top:1.1mm!important;color:#8b5a12!important}
-  .p1-room{position:absolute;bottom:0;left:0;background:#e8efdb;padding:.7mm 1.5mm;border-radius:3mm;color:#56772c;font-size:6pt!important;font-weight:750}
+  .p1-room{position:absolute;bottom:0;left:0;background:#e8efdb;padding:.7mm 1.5mm;border-radius:3mm;color:#56772c;font-size:6.7pt!important;font-weight:750}
   .p1-price{display:flex;align-items:baseline;gap:1.8mm}
   .p1-price strong{font-size:20pt;font-weight:900;letter-spacing:-.025em;line-height:1.05}
-  .p1-price span{font-size:6.5pt}
-  .p1-after{display:inline-block;margin-top:1.1mm!important;padding:.7mm 1.7mm;border-radius:3mm;background:#80a737;color:#fff;font-size:6.4pt!important;font-weight:800}
-  .p1-micro{margin-top:2mm!important;color:#577c2b;font-size:6.2pt!important;font-weight:800}
+  .p1-price span{font-size:7.2pt}
+  .p1-after{display:inline-block;margin-top:1.1mm!important;padding:.7mm 1.7mm;border-radius:3mm;background:#80a737;color:#fff;font-size:7pt!important;font-weight:800}
+  .p1-micro{margin-top:2mm!important;color:#577c2b;font-size:6.9pt!important;font-weight:800}
   .p1-subsidy{margin-top:2mm;padding:1.7mm 2mm;border:1px solid #c8d7b3;border-radius:1.5mm;background:#f1f6e9}
-  .p1-subsidy-title{color:#527b26;font-size:6pt;font-weight:900;letter-spacing:.04em}
-  .p1-subsidy-row{display:flex;justify-content:space-between;gap:2mm;margin-top:.6mm;font-size:6.4pt}
-  .p1-subsidy-row strong{white-space:nowrap;font-size:7pt}
-  .p1-subsidy p{margin-top:1mm;font-size:5.8pt;color:#596350}
+  .p1-subsidy-title{color:#527b26;font-size:6.7pt;font-weight:900;letter-spacing:.04em}
+  .p1-subsidy-row{display:flex;justify-content:space-between;gap:2mm;margin-top:.6mm;font-size:7pt}
+  .p1-subsidy-row strong{white-space:nowrap;font-size:7.5pt}
+  .p1-subsidy p{margin-top:1mm;font-size:6.5pt;color:#596350}
   .p1-outcome{height:90mm;flex:none;display:flex;flex-direction:column}
   .p1-billbars{margin-top:1.5mm}
   .p1-bill-row{display:grid;grid-template-columns:29mm 1fr 17mm;align-items:center;gap:2mm;margin:1mm 0}
-  .p1-bill-row>span{font-size:6.4pt}
+  .p1-bill-row>span{font-size:7pt}
   .p1-bill-row>div{height:4.8mm;border-radius:1mm;background:#e7eadf;overflow:hidden}
   .p1-bill-row i{display:block;height:100%;border-radius:.7mm}
   .p1-bill-row .now{background:#64695e}
   .p1-bill-row .base{background:#c6362c}
   .p1-bill-row .solar{background:#7fa536}
-  .p1-bill-row strong{text-align:right;font-size:7pt}
+  .p1-bill-row strong{text-align:right;font-size:7.6pt}
   .p1-bill-row.solar>span{font-weight:800;color:#171916}
   .p1-bill-row.solar>strong{color:#527b26;font-size:8pt}
-  .p1-bill-note{margin-top:1.8mm;padding:2mm 2.5mm;border-radius:1mm;background:#eef3e6;font-size:6.2pt}
+  .p1-bill-note{margin-top:1.8mm;padding:2mm 2.5mm;border-radius:1mm;background:#eef3e6;font-size:6.8pt}
   .p1-bill-note>div{display:grid;grid-template-columns:15mm 1fr;gap:1mm;line-height:1.25}
   .p1-bill-note>div+div{margin-top:.7mm}
-  .p1-bill-note b{font-size:6.5pt;color:#171916}
+  .p1-bill-note b{font-size:7.1pt;color:#171916}
   .p1-pay{display:grid;grid-template-columns:40% 60%;gap:2mm;align-items:end;flex:1;margin-top:5mm}
   .p1-pay h2{max-width:68mm;margin:1mm 0 0;font-size:16pt;font-weight:900;line-height:1.06;letter-spacing:-.02em;text-transform:none}
   .p1-pay h2 em{font-style:normal;color:#547a28}
-  .p1-pay p{max-width:65mm;margin-top:2mm;font-size:6.1pt}
+  .p1-pay p{max-width:65mm;margin-top:2mm;font-size:6.8pt}
   .p1-pay .rb-chart{display:block;width:100%;height:37mm;align-self:end;margin:0 0 1mm;overflow:visible}
   .p1-pay .rb-chart .neg{fill:#f1d8d3}
   .p1-pay .rb-chart .pos{fill:#deebca}
   .p1-pay .rb-chart .axis{stroke:#8d9587;stroke-width:1}
   .p1-pay .rb-chart .ln{stroke:#699331;stroke-width:3}
   .p1-pay .rb-chart .dot{fill:#699331;stroke:#fff;stroke-width:2}
-  .p1-pay .rb-chart text{font:10px var(--font);fill:#222}
+  .p1-pay .rb-chart text{font:11px var(--font);fill:#222}
   .p1-pay .rb-chart text.k{font-weight:800}
-  .p1-foot{flex:1;display:flex;align-items:flex-start;margin:0;border-top:1px solid #d8decf;padding:1.5mm 2mm 0;font-size:6pt;color:#3d4438}
+  .p1-foot{flex:1;display:flex;align-items:flex-start;margin:0;border-top:1px solid #d8decf;padding:1.2mm 2mm 0;font-size:6.7pt;color:#3d4438}
 </style>
 <script>
   /* Website team: set these before launch. apiBaseUrl is where bills are uploaded and read (POST /api/bills/upload)
@@ -734,7 +754,6 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     contactPhone: '+91 98402-17047',  // same number as nexpodenergy.com; shown beside the site-visit button
     whatsappNumber: '919840217047',   // same as the website's WhatsApp widget; site-visit requests go here without a backend
     whatsappChatNumber: '916379445002', // the round WhatsApp button (bottom right) opens a chat with this number
-    shareLinkDays: 15,                // Share PDF links stop working after this many days (the backend should expire them too)
     homeUrl: 'https://nexpodenergy.com/'
   };
 </script>
@@ -744,7 +763,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   <a class="brand" id="home" href="https://nexpodenergy.com/" aria-label="Nexpod home"><img src="data:image/png;base64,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" alt="Nexpod — Next Gen Energy Solutions" width="420" height="139"></a>
   <span class="where">Renewable Energy Calculator</span>
   <div class="top-right">
-    <a class="pill call" href="tel:9840217047"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>98402 17047</span></a>
+    <a class="pill call" href="tel:9840217047" aria-label="Call Nexpod at 98402 17047"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>98402 17047</span></a>
     <button class="linkbtn pill" id="restart" type="button">Start over</button>
   </div>
 </header>
@@ -806,7 +825,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
 <script>
 /*
  * NexPoD Solar Calculator — reference data (versioned config).
- * Source: "TN Solar Calculator — Build Spec", 2 Dec 2026, Reference data §1–§8.
+ * Source: "Solar Pricing Engine Spec", 3 Dec 2026.
  * In production this object is served by the Config store (GET /api/catalog)
  * and every quote records `version`. Edit values here, never in engine.js.
  */
@@ -815,7 +834,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   else root.NEXPOD_CONFIG = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   return {
-    version: '2026-12-02',
+    version: '2026-12-03',
     effectiveFrom: '2026-05-10',
 
     // §1 TN LA1A tariff, net of subsidy, per 2-month bill. [upToUnits, rate if bill ≤ 500 units, rate if bill > 500 units]
@@ -852,7 +871,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       ],
       car: [
         { id: '4W-S', label: 'Compact car', short: 'Compact', blurb: 'Small city car', models: 'Tata Tiago EV, MG Comet EV and similar', battery: 'Up to 35 kWh', whKm: 109, advertisedWhKm: 76, chargerKw: 3.3, typicalBatteryKwh: 20 },
-        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Tata Nexon EV, Hyundai Creta Electric and similar', battery: '35 to 50 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 7.2, typicalBatteryKwh: 40 },
+        { id: '4W-M', label: 'Mid-size car', short: 'Mid-size', blurb: 'Compact SUV or crossover', models: 'Tata Nexon EV, Hyundai Creta Electric and similar', battery: '35 to 50 kWh', whKm: 130, advertisedWhKm: 98, chargerKw: 3.3, optionalChargerKw: 7.2, typicalBatteryKwh: 40 },
         { id: '4W-L', label: 'Long-range car', short: 'Long-range', blurb: 'Big battery, longer trips', models: 'Tata Curvv EV, Mahindra BE 6 and similar', battery: 'Over 50 kWh', whKm: 155, advertisedWhKm: 113, chargerKw: 7.2, optionalChargerKw: 11, typicalBatteryKwh: 58 }
       ],
       drivingBuffer: 1.1,
@@ -898,42 +917,52 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     },
     defaultPanelW: 600,
     systemCapKw: 10,
+    panelSizing: { 600: { minPanels: 5, capPanels: 16, maxOutFromPanels: 15 }, 700: { minPanels: 5, capPanels: 14, maxOutFromPanels: 13 } },
 
     // §6 Inverter lookup for 600 W panels: [maxPanels, inverterKw, phase]
     inverterLookup600: [
-      [4, 5, 'single'],
-      [5, 5, 'single'],
-      [6, 6, 'single'],
-      [7, 6.2, 'single'],
-      [8, 7, 'three'],
+      [7, 5, 'single'],
+      [8, 6, 'three'],
       [10, 8, 'three'],
       [16, 10, 'three']
     ],
-    // Deye on-grid catalogue for other panel sizes (rule: smallest ≥ kWp + 2, cap 10)
-    inverterCatalogue: {
-      single: [1.5, 2.2, 2.7, 3, 3.3, 3.6, 4, 4.2, 5, 5.2, 6, 6.2],
-      three: [4, 5, 6, 7, 8, 10, 12, 15]
-    },
-    inverterHeadroomKw: 2,
     inverterBrand: 'Deye',
 
     // §8 Prices and charges
     pricing: {
-      dcrMaxKw: 5,
-      dcrPricePerKw: 60000,
-      nonDcrPricePerKw: 40000,
+      basePrice: 75000,
+      plantPerKw: 41000,
+      dcrPremiumPerKw: 12000,
+      threePhasePremium: 34000,
+      subsidyMax: 78000,
+      subsidyForChoiceCap: 60000,
+      sizingLoadBufferPct: 0.1,
+      minPlantKw: 3,
+      longPaybackYears: 7,
+      tariffEscalationRate: 0.034,
+      stateSubsidyOn: true,
+      stateSubsidyFrom1Kw: 5000,
+      stateSubsidyFrom2Kw: 10000,
+      stateSubsidyFrom3Kw: 22000,
+      microGstRate: 0.05,
+      microMarkupRate: 0.05,
       subsidyFirstKwRate: 30000, // per kW, first 2 kW
       subsidyFirstKwCap: 2,
       subsidyThirdKwRate: 18000, // for the 3rd kW (pro-rata)
       networkRateUpTo10Kw: 0.32,
       networkRateAbove10Kw: 1.2
     },
+    inverterCost: [
+      { kw: 5, phase: 'single', deyeCost: 24328, hoymilesCost: 38000 },
+      { kw: 6, phase: 'three', deyeCost: 45189, hoymilesCost: 46500 },
+      { kw: 8, phase: 'three', deyeCost: 45934, hoymilesCost: 60500 },
+      { kw: 10, phase: 'three', deyeCost: 46680, hoymilesCost: 74500 }
+    ],
 
     // Customer-plan copy and optional quoted items from Nexpod's PDF template.
     report: {
       freeMaintenanceYears: 1,
       microInverterBrand: 'Hoymiles',
-      microInverterAddOn: 15100
     },
 
     // Report extras — NOT in the Build Spec. Used only for the printed savings report.
@@ -1028,7 +1057,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   // §3 Current yearly usage from the no-bills path.
   function usageFromAmount(amount2m, cfg) {
     var u = unitsFromAmount(amount2m, cfg);
-    return { source: 'amount', units2m: u, unitsYear: u * 6, costYear: amount2m * 6, billCount: 0, warnings: [] };
+    return { source: 'amount', units2m: u, unitsYear: u * 6, costYear: amount2m * 6, billUnits: Array(6).fill(u), billCount: 0, warnings: [] };
   }
 
   // Current yearly usage from a typed units-per-bill figure. Unlike
@@ -1038,7 +1067,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   function usageFromUnits(units2m, cfg) {
     if (typeof units2m !== 'number' || !isFinite(units2m) || units2m < 0)
       throw EngineError('UNITS_INVALID', 'Enter your bill units.');
-    return { source: 'units', units2m: units2m, unitsYear: units2m * 6, costYear: 6 * bill(units2m, cfg), billCount: 0, warnings: [] };
+    return { source: 'units', units2m: units2m, unitsYear: units2m * 6, costYear: 6 * bill(units2m, cfg), billUnits: Array(6).fill(units2m), billCount: 0, warnings: [] };
   }
 
   // §3 + Bill validation. bills: [{units, amount?, maxDemandKw?, initialReading?, finalReading?}]
@@ -1084,6 +1113,9 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       units2m: units / valid.length,
       unitsYear: units * scale,
       costYear: cost * scale,
+      billUnits: valid.map(function (b) { return b.units; }),
+      billDates: valid.map(function (b) { return b.date || null; }),
+      billPeriods: valid.map(function (b) { return { from: b.periodFrom || null, to: b.periodTo || null }; }),
       maxDemandKw: maxDemand,
       sanctionedLoadKw: isFinite(connection.sanctionedLoadKw) ? connection.sanctionedLoadKw : null,
       phase: connection.phase || null,
@@ -1139,24 +1171,19 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   // §7 Inverter
   function inverterFor(n, panelW, cfg) {
     if (!n) return { brand: cfg.inverterBrand, kw: 0, phase: 'single' };
-    if (panelW === 600) {
-      var row = cfg.inverterLookup600.filter(function (r) { return n <= r[0]; })[0];
-      return { brand: cfg.inverterBrand, kw: row[1], phase: row[2] };
-    }
-    var kwp = n * panelW / 1000, target = kwp + cfg.inverterHeadroomKw, cap = cfg.systemCapKw;
-    var phase = kwp <= cfg.pricing.dcrMaxKw ? 'single' : 'three';
-    var pick = function (list) { return list.filter(function (k) { return k >= target - EPS && k <= cap; })[0]; };
-    var kw = pick(cfg.inverterCatalogue[phase]);
-    if (kw === undefined && phase === 'single') { phase = 'three'; kw = pick(cfg.inverterCatalogue.three); }
-    if (kw === undefined) { phase = 'three'; kw = cap; }
-    return { brand: cfg.inverterBrand, kw: kw, phase: phase };
+    var kwp = n * panelW / 1000;
+    var row = cfg.inverterLookup600.filter(function (r) { return kwp <= r[0] * 0.6 + EPS; })[0] || cfg.inverterLookup600[cfg.inverterLookup600.length - 1];
+    return { brand: cfg.inverterBrand, kw: row[1], phase: row[2] };
   }
 
   // §8 Price and subsidy
-  function pricing(kwp, cfg) {
-    var p = cfg.pricing, dcr = kwp <= p.dcrMaxKw + EPS;
-    var price = kwp * (dcr ? p.dcrPricePerKw : p.nonDcrPricePerKw);
-    var subsidy = dcr ? p.subsidyFirstKwRate * Math.min(kwp, p.subsidyFirstKwCap) + p.subsidyThirdKwRate * Math.min(Math.max(kwp - p.subsidyFirstKwCap, 0), 1) : 0;
+  function pricing(kwp, inverter, cfg) {
+    var p = cfg.pricing;
+    var central = Math.min(p.subsidyMax, p.subsidyFirstKwRate * Math.min(kwp, p.subsidyFirstKwCap) + p.subsidyThirdKwRate * Math.min(Math.max(kwp - p.subsidyFirstKwCap, 0), 1));
+    var state = p.stateSubsidyOn ? (kwp >= 3 ? p.stateSubsidyFrom3Kw : kwp >= 2 ? p.stateSubsidyFrom2Kw : kwp >= 1 ? p.stateSubsidyFrom1Kw : 0) : 0;
+    var dcr = kwp * p.dcrPremiumPerKw < Math.min(central + state, p.subsidyForChoiceCap);
+    var price = p.basePrice + kwp * p.plantPerKw + (dcr ? kwp * p.dcrPremiumPerKw : 0) + (inverter.phase === 'three' ? p.threePhasePremium : 0);
+    var subsidy = dcr ? central + state : 0;
     return { panelType: dcr ? 'DCR' : 'Non-DCR', price: price, subsidy: subsidy, netCost: price - subsidy };
   }
 
@@ -1201,40 +1228,91 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
     if (!isFinite(usage.unitsYear) || usage.unitsYear < 0) throw EngineError('USAGE', 'Usage is missing.');
 
     var evs = inputs.evs || [];
-    // ev.inBillsMonths: an EV bought in the last 12 months is already charging at home, so that many months of the
-    // last year's bills include it. Only the remaining months are added, so its charging is counted once.
+    var rawBills = usage.billUnits && usage.billUnits.length === 6 ? usage.billUnits.slice() : Array(6).fill(usage.unitsYear / 6);
+    var homeBills = rawBills.slice();
+    var evBillUnits = Array(6).fill(0);
+    var evCheck = false;
     var evDetail = evs.map(function (ev) {
       var full = evEnergy(ev, cfg), b = evBucket(ev.type, ev.bucket, cfg);
       var inBills = Math.max(0, Math.min(12, Math.floor(+ev.inBillsMonths || 0)));
-      var kwh = full * (12 - inBills) / 12;
-      return { key: ev.key || ev.type, type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: kwh, fullKwhYear: full, inBillsMonths: inBills, extraKw: extraKw(kwh, cfg), chargerKw: b.chargerKw };
+      var shares = rawBills.map(function (_, i) {
+        if (Array.isArray(ev.billShares) && ev.billShares.length === 6) return Math.max(0, Math.min(1, +ev.billShares[i] || 0));
+        var period = usage.billPeriods && usage.billPeriods[i];
+        // Only the start month is known. Use its midpoint for a partial bill-period estimate.
+        var since = ev.chargingSince && /^\d{4}-(0[1-9]|1[0-2])$/.test(ev.chargingSince) ? Date.parse(ev.chargingSince + '-15T00:00:00Z') : NaN;
+        var from = period && period.from ? Date.parse(period.from + 'T00:00:00Z') : NaN;
+        var to = period && period.to ? Date.parse(period.to + 'T00:00:00Z') : NaN;
+        if (isFinite(since) && isFinite(from) && isFinite(to) && to > from) return Math.max(0, Math.min(1, (to - Math.max(from, since)) / (to - from)));
+        // Estimated/manual bills have no exact periods; charging begins with the next bill.
+        var billMonth = usage.billMonths && usage.billMonths[i];
+        if (usage.source !== 'bills' && ev.chargingSince && /^\d{4}-\d{2}$/.test(billMonth || ''))
+          return billMonth > ev.chargingSince ? 1 : 0;
+        var datedBill = usage.billDates && usage.billDates[i];
+        if (usage.source === 'bills' && ev.chargingSince && /^\d{4}-\d{2}/.test(datedBill || ''))
+          return datedBill.slice(0, 7) > ev.chargingSince ? 1 : 0;
+        return Math.max(0, Math.min(1, inBills / 2 - (rawBills.length - 1 - i)));
+      });
+      var freeBills = rawBills.filter(function (_, i) { return shares[i] === 0; });
+      var minFree = freeBills.length ? Math.min.apply(null, freeBills) : null;
+      shares.forEach(function (share, i) {
+        var before = homeBills[i], remaining = before - full / 6 * share;
+        if (share > 0 && (remaining < 0 || minFree !== null && remaining < minFree / 2)) evCheck = true;
+        homeBills[i] = Math.max(0, remaining);
+        evBillUnits[i] += before - homeBills[i];
+      });
+      return { key: ev.key || ev.type, type: ev.type, bucket: b.id, label: b.label, km: evKm(ev, cfg), kwhYear: full, fullKwhYear: full, inBillsMonths: inBills, extraKw: extraKw(full, cfg), chargerKw: b.chargerKw };
     });
     var evUnits = evDetail.reduce(function (a, e) { return a + e.kwhYear; }, 0);
     var app = applianceEnergy(inputs.appliances, cfg);
 
     // §6 Solar size
-    var total = usage.unitsYear + evUnits + app.total;
-    var panelKw = panelW / 1000, maxPanels = Math.floor(cfg.systemCapKw / panelKw + EPS);
-    var kwpNeeded = total / cfg.sizingYield;
+    var homeUnitsYear = homeBills.reduce(function (sum, units) { return sum + units; }, 0);
+    var total = homeUnitsYear + evUnits + app.total;
+    var panelKw = panelW / 1000, panelRules = cfg.panelSizing[panelW], maxPanels = Math.min(panelRules.capPanels, Math.floor(cfg.systemCapKw / panelKw + EPS));
+    var kwpNeeded = total * (1 + cfg.pricing.sizingLoadBufferPct) / cfg.sizingYield;
     var nNeeded = Math.ceil(kwpNeeded / panelKw - EPS);
-    var capped = nNeeded > maxPanels, n = Math.min(nNeeded, maxPanels);
+    var capped = nNeeded > maxPanels, n = Math.min(Math.max(nNeeded, panelRules.minPanels), maxPanels);
+    if (n >= panelRules.maxOutFromPanels) n = maxPanels;
     var kwp = Math.round(n * panelW) / 1000;
 
     var inverter = inverterFor(n, panelW, cfg);
-    var money = pricing(kwp, cfg);
+    var money = pricing(kwp, inverter, cfg);
+    var supplierPair = (cfg.inverterCost || []).filter(function (cost) { return cost.kw === inverter.kw && cost.phase === inverter.phase; })[0];
+    var microInverterAddOn = supplierPair && supplierPair.deyeCost != null && supplierPair.hoymilesCost != null ? Math.round((supplierPair.hoymilesCost - supplierPair.deyeCost) * (1 + cfg.pricing.microGstRate) * (1 + cfg.pricing.microMarkupRate) / 100) * 100 : null;
 
     // §9 Bill after solar and saving
-    var G = kwp * district.yield;
-    var u2m = total / 6, r2m = Math.max(u2m - G / 6, 0);
+    var G = kwp * cfg.sizingYield;
+    var u2m = total / 6;
     var networkRate = kwp <= cfg.systemCapKw + EPS ? cfg.pricing.networkRateUpTo10Kw : cfg.pricing.networkRateAbove10Kw;
     var network = G * networkRate;
-    var residualYear = 6 * bill(r2m, cfg);
+    var billUnits = homeBills;
+    var extraPerBill = (evUnits + app.total) / 6;
+    var yearlyBillUnits = billUnits.map(function (u) { return u + extraPerBill; });
+    var bank = 0, residualYear = 0;
+    yearlyBillUnits.forEach(function (u, index) {
+      var dates = usage.billDates || [], current = dates[index] && new Date(dates[index] + 'T00:00:00Z'), previous = index && dates[index - 1] && new Date(dates[index - 1] + 'T00:00:00Z');
+      if (current && previous && isFinite(current.getTime()) && isFinite(previous.getTime())) {
+        var currentFY = current.getUTCFullYear() - (current.getUTCMonth() < 3 ? 1 : 0);
+        var previousFY = previous.getUTCFullYear() - (previous.getUTCMonth() < 3 ? 1 : 0);
+        if (currentFY !== previousFY) bank = 0;
+      }
+      var net = u - G / 6;
+      if (net < 0) bank += -net;
+      else { var payable = Math.max(0, net - bank); bank = Math.max(0, bank - net); residualYear += bill(payable, cfg); }
+    });
     var billAfterYear = residualYear + network;
-    var baselineYear = 6 * bill(u2m, cfg);
-    var todayModelYear = 6 * bill(usage.unitsYear / 6, cfg);
+    var baselineYear = yearlyBillUnits.reduce(function (sum, u) { return sum + bill(u, cfg); }, 0);
+    var todayModelYear = billUnits.reduce(function (sum, u) { return sum + bill(u, cfg); }, 0);
     var saving = baselineYear - billAfterYear;
-    var payback = saving > 0 && money.netCost > 0 ? Math.round(money.netCost / saving * 10) / 10 : null;
+    var payback = saving > 0 && money.netCost > 0 ? money.netCost / saving : null;
     var roi = saving > 0 && money.netCost > 0 ? saving / money.netCost * 100 : null;
+    var cumulative = -money.netCost, moneyBackYears = null, gain10Year = null;
+    if (saving > 0) for (var year = 1; year <= 25; year++) {
+      var yearlySaving = saving * Math.pow(1 + cfg.pricing.tariffEscalationRate, year - 1);
+      if (moneyBackYears === null && cumulative + yearlySaving >= 0) moneyBackYears = year - 1 - cumulative / yearlySaving;
+      cumulative += yearlySaving;
+      if (year === 10) gain10Year = cumulative;
+    }
 
     // Lifetime and impact (report extras; config.lifetime / config.impact)
     var lifeCfg = cfg.lifetime || { years: 25, degradationPerYear: 0 }, Y = lifeCfg.years, d = lifeCfg.degradationPerYear || 0;
@@ -1261,11 +1339,14 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       }
     }
     if (fits === false) flags.push({ code: 'ROOF_MAY_NOT_FIT' });
+    if (evCheck) flags.push({ code: 'EV_IN_BILLS_CHECK' });
+    if (saving <= 0) flags.push({ code: 'NO_SAVING' });
+    else if (money.netCost / saving > cfg.pricing.longPaybackYears) flags.push({ code: 'LONG_PAYBACK' });
 
     return {
       configVersion: cfg.version,
       district: inputs.district || cfg.defaultDistrict,
-      usage: { nowUnitsYear: usage.unitsYear, nowCostYear: usage.costYear, evUnitsYear: evUnits, appUnitsYear: app.total, totalUnitsYear: total },
+      usage: { nowUnitsYear: homeUnitsYear, nowCostYear: todayModelYear, evUnitsYear: evUnits, homeBillUnits: homeBills, evBillUnits: evBillUnits, appUnitsYear: app.total, totalUnitsYear: total },
       extras: {
         ev: evDetail,
         evKw: evDetail.map(function (e) { return e.extraKw; }),
@@ -1277,7 +1358,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
         price: money.price, subsidy: money.subsidy, netCost: money.netCost,
         baselineYear: baselineYear, todayModelYear: todayModelYear,
         billAfterYear: billAfterYear, billAfter2m: billAfterYear / 6, residualBillYear: residualYear,
-        networkChargeYear: network, savingYear: saving, paybackYears: payback, roiPercent: roi
+        networkChargeYear: network, savingYear: saving, paybackYears: payback, moneyBackYears: moneyBackYears, gain10Year: gain10Year, microInverterAddOn: microInverterAddOn, roiPercent: roi
       },
       lifetime: { years: Y, factor: lifeFactor, generation: lifeGen, saving: Math.max(saving, 0) * lifeFactor, co2Tonnes: co2T, trees: trees },
       roof: { sqft: layout.sqft, areaM2: layout.areaM2, rows: layout.rows, cols: layout.cols, orientation: layout.orientation, xM: layout.xM, yM: layout.yM, blockRows: layout.blockRows, fits: fits },
@@ -1324,14 +1405,15 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       enabled: !!base,
       fetchBills: function (serviceNo, mobileNo) { return json('/api/bills/fetch', { serviceNo: serviceNo, mobileNo: mobileNo, consent: true }); },
       plan: function (inputs) { return json('/api/plan', inputs); },
-      // Save the displayed result without creating a contact lead.
+      // Save the displayed result; optional price-alert consent is separate from a site-visit lead.
       sharePlan: function (body) { return json('/api/plan/share', body); },
+      withdrawPriceAlert: function (code, phone) { return json('/api/plan/share/' + encodeURIComponent(code) + '/price-alert/withdraw', { phone: phone }); },
       // -> the live reference-data (spec §1-§8), shaped to match config.js's own
       // field names — see mergeLiveConfig below and the backend's GET /api/catalog.
       catalog: function () { return call('/api/catalog'); },
       // body: {name, phone, serviceNo?, mode?, inputs, result} -> {leadId, shareCode}
       lead: function (body) { return json('/api/leads', body); },
-      // -> {inputs, result, configVersion, createdAt} for the public "view my saved plan" link
+      // -> {inputs, result, configVersion, createdAt, expiresAt} for the public plan link
       sharedPlan: function (code) { return call('/api/leads/shared/' + encodeURIComponent(code)); }
     };
   }
@@ -1342,8 +1424,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
   // calculator never computes against a stale local copy once a backend is
   // configured. Only in-place-mutates `cfg` (everything else keeps reading
   // the same `C` object) and leaves alone what the CMS has no concept of:
-  // EV/appliance model photos, names and credits, the 700W-panel inverter
-  // catalogue, roof-layout constants, and districts/report assumptions the
+  // EV/appliance model photos, names and credits, and report assumptions the
   // backend doesn't send (district list grows as pvgisYieldByDistrict grows,
   // but each entry only has `yield` — labels etc. aren't involved).
   function mergeLiveConfig(cfg, live) {
@@ -1359,9 +1440,13 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       var liveById = byId(live.ev && live.ev[type]);
       (cfg.ev[type] || []).forEach(function (row) {
         var l = liveById[row.id];
-        if (l) { row.whKm = l.whKm; row.chargerKw = l.chargerKw; }
+        if (l) { row.whKm = l.whKm; row.chargerKw = l.chargerKw; row.optionalChargerKw = l.optionalChargerKw; }
       });
     });
+    if (live.ev) {
+      if (live.ev.drivingBuffer !== undefined) cfg.ev.drivingBuffer = live.ev.drivingBuffer;
+      if (live.ev.chargingEfficiency !== undefined) cfg.ev.chargingEfficiency = live.ev.chargingEfficiency;
+    }
     if (live.distance) { cfg.distance.bike = live.distance.bike; cfg.distance.car = live.distance.car; }
     if (live.appliances) {
       var acById = byId(live.appliances.ac), indById = byId(live.appliances.induction);
@@ -1370,7 +1455,14 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding:40px 0 30px}
       if (live.appliances.geyserKwh !== undefined) cfg.appliances.geyserKwh = live.appliances.geyserKwh;
     }
     if (live.panels) Object.keys(live.panels).forEach(function (w) { cfg.panels[w] = live.panels[w]; });
+    if (live.panelSizing) cfg.panelSizing = live.panelSizing;
+    if (live.systemCapKw !== undefined) cfg.systemCapKw = live.systemCapKw;
+    if (live.roof) {
+      Object.assign(cfg.roof, live.roof);
+      if (live.roof.maxRowsPerBlock) Object.assign(cfg.roof.maxRowsPerBlock, live.roof.maxRowsPerBlock);
+    }
     if (live.inverterLookup600) cfg.inverterLookup600 = live.inverterLookup600;
+    if (live.inverterCost) cfg.inverterCost = live.inverterCost;
     if (live.pricing) Object.assign(cfg.pricing, live.pricing);
     return cfg;
   }
@@ -1437,6 +1529,22 @@ window.NexpodPdf = (() => {
     const holder = document.createElement('div');
     holder.className = wrapClass;
     holder.innerHTML = html;
+    // SVG foreignObject cannot reliably load relative/external image URLs.
+    // Embed the report logo before serializing so it appears in downloaded PDFs.
+    for (const image of holder.querySelectorAll('img')) {
+      const source = image.getAttribute('src') || '';
+      if (source.startsWith('data:')) continue;
+      const response = await fetch(new URL(source, document.baseURI));
+      if (!response.ok) throw new Error('The report logo could not be loaded.');
+      const blob = await response.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('The report logo could not be embedded.'));
+        reader.readAsDataURL(blob);
+      });
+      image.setAttribute('src', dataUrl);
+    }
     const xhtml = new XMLSerializer().serializeToString(holder); // well-formed: <img/>, escaped text
     const css = (await interCss()) + '\n' + pageCss();
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${A4.wPx}" height="${A4.hPx}"><foreignObject x="0" y="0" width="100%" height="100%">`
@@ -1518,12 +1626,13 @@ window.NexpodPdf = (() => {
   const kw1 = n => (Math.round(n * 10) / 10).toFixed(1);
   const STEPS = [{ id: 0, name: 'Electricity usage' }, { id: 5, name: 'Solar estimate' }]; // EVs & appliances sit on the first page, so no step of their own
   const KEY = 'nexpod-solar-v1';
+  const SHARE_CALC_REVISION = 5;
   const GAP = E.amountGap(C), MAXAMT = Math.floor(E.maxBillAmount(C));
   const maxPanels = () => Math.floor(C.systemCapKw / (C.defaultPanelW / 1000) + 1e-9);
 
   const evSet = () => ({ bike: { on: false, size: 0, model: -1, distance: 0, km: C.distance.bike[0] }, car: { on: false, size: 0, model: -1, distance: 0, km: C.distance.car[0] } });
   const fresh = () => ({
-    v: 1, step: 0, furthest: 0, usageShown: false, futureShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '',
+    v: 1, step: 0, furthest: 0, usageShown: false, futureShown: false, mode: 'bills', amount: 4000, units: 500, name: '', service: '', phone: '', priceAlertOptIn: false,
     bills: Array.from({ length: 6 }, () => ({ units: '', amount: '', demand: '' })),
     conn: { sanctioned: '', phase: '', rts: false },
     ev: evSet(),
@@ -1533,7 +1642,7 @@ window.NexpodPdf = (() => {
   // Name, service number and phone are personal data: kept for this browser tab only (sessionStorage, cleared when the
   // tab closes), so a page refresh doesn't lose them. Everything else is remembered on the device between visits.
   const ME = KEY + '-me';
-  const loadMe = () => { try { const m = JSON.parse(sessionStorage.getItem(ME)) || {}; return { name: String(m.name || ''), service: String(m.service || ''), phone: String(m.phone || '') }; } catch { return { name: '', service: '', phone: '' }; } };
+  const loadMe = () => { try { const m = JSON.parse(sessionStorage.getItem(ME)) || {}; return { name: String(m.name || ''), service: String(m.service || ''), phone: String(m.phone || ''), priceAlertOptIn: m.priceAlertOptIn === true }; } catch { return { name: '', service: '', phone: '', priceAlertOptIn: false }; } };
   const load = () => {
     try {
       const x = JSON.parse(localStorage.getItem(KEY));
@@ -1548,6 +1657,7 @@ window.NexpodPdf = (() => {
       if (state.furthest === 3) state.furthest = 2;
       if (state.step === 2) { state.ev = fresh().ev; state.step = 0; state.usageShown = true; state.futureShown = true; } // EVs & appliances now sit on the first page
       if (!state.evPlan && (state.ev.car.on || state.ev.bike.on)) state.evPlan = 'planning'; // saved before the EV question
+      delete state.billCycle;
       state.geyser = state.geyser === true ? 1 : Math.max(0, Math.min(5, +state.geyser || 0)); // was yes/no, now how many
       delete state.appStep; delete state.indType; delete state.acType;
       delete state.phase; delete state.phaseTouched; delete state.district; delete state.roof;
@@ -1557,8 +1667,8 @@ window.NexpodPdf = (() => {
   };
   const save = () => {
     if (sharedPlanData) return;
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', phone: '' }))); } catch { /* storage unavailable */ }
-    try { if (s.name || s.service || s.phone) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service, phone: s.phone })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, { name: '', service: '', phone: '', priceAlertOptIn: false }))); } catch { /* storage unavailable */ }
+    try { if (s.name || s.service || s.phone || s.priceAlertOptIn) sessionStorage.setItem(ME, JSON.stringify({ name: s.name, service: s.service, phone: s.phone, priceAlertOptIn: s.priceAlertOptIn })); else sessionStorage.removeItem(ME); } catch { /* storage unavailable */ }
   };
   let s = load() || Object.assign(fresh(), loadMe());
   let sharedPlanData = null;
@@ -1572,7 +1682,7 @@ window.NexpodPdf = (() => {
       return E.usageFromAmount(s.amount, C);
     }
     if (s.mode === 'units') return E.usageFromUnits(s.units, C);
-    const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand) }));
+    const bills = s.bills.filter(b => b.units !== '').map(b => ({ units: +b.units, amount: numOrNull(b.amount), maxDemandKw: numOrNull(b.demand), date: b.date || null, periodFrom: b.periodFrom || null, periodTo: b.periodTo || null }));
     return E.usageFromBills(bills, { sanctionedLoadKw: numOrNull(s.conn.sanctioned), phase: s.conn.phase || null, solarRts: s.conn.rts }, C);
   }
   /* EV question: bought in the last 12 months / planning in the next 12 / no plans */
@@ -1585,12 +1695,23 @@ window.NexpodPdf = (() => {
   const evMonths = () => Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return { v: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) }; });
   // Whole months of home charging already inside the last year's bills (0 if it started this month)
   const evMonthsInBills = () => { const m = /^(\d{4})-(\d{2})$/.exec(s.evSince || ''); return m ? Math.max(0, Math.min(12, monthIdx(new Date()) - (+m[1] * 12 + +m[2] - 1))) : 0; };
+  const manualBillMonths = () => {
+    const now = new Date();
+    let month = now.getMonth();
+    if ((month + 1) % 2 === 0) month--; // Jan, Mar, May, Jul, Sep, Nov cycle
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), month - (5 - i) * 2, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+  };
   function inputs() {
     if (sharedPlanData) return sharedPlanData.inputs;
+    const currentUsage = usage();
+    if (s.mode !== 'bills') currentUsage.billMonths = manualBillMonths();
     return {
-      usage: usage(),
+      usage: currentUsage,
       evs: hasEv() ? [
-        ...['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ key: t, type: t, bucket: s.ev[t].size, km: s.ev[t].km, inBillsMonths: s.evPlan === 'bought' ? evMonthsInBills() : 0 }))
+        ...['bike', 'car'].filter(t => s.ev[t].on).map(t => ({ key: t, type: t, bucket: s.ev[t].size, km: s.ev[t].km, inBillsMonths: s.evPlan === 'bought' ? evMonthsInBills() : 0, chargingSince: s.evPlan === 'bought' ? s.evSince : null }))
       ] : [],
       appliances: { ac: s.ac, induction: s.induction, geyser: s.geyser },
       phase: s.mode === 'bills' && s.conn.phase ? s.conn.phase : 'single', panelW: C.defaultPanelW, district: C.defaultDistrict,
@@ -1617,6 +1738,7 @@ window.NexpodPdf = (() => {
         if (lookup.busy) throw new Error('Your bills are still being read. Wait a moment.');
         const filled = s.bills.filter(b => b.units !== '');
         if (!filled.length) throw new Error('Find your bills, or choose “I know my bill amount”.');
+        if (s.priceAlertOptIn && !/^[6-9]\d{9}$/.test(s.phone || lookup.mobile)) throw new Error('Enter your mobile number so we can notify you if your solar plan gets cheaper.');
         const svc = billServices();
         if (svc.length > 1) throw new Error('We received bills for more than one connection. Please try again.');
         for (const b of filled) {
@@ -1636,6 +1758,7 @@ window.NexpodPdf = (() => {
 
   /* ---------- pieces ---------- */
   const head = (title, lede) => `<h1>${title}</h1><p class="lede">${lede}</p>`;
+  const priceAlertChoice = () => `<label class="check price-alert-choice"><input type="checkbox" id="pricealert" ${s.priceAlertOptIn ? 'checked' : ''}> <span>I agree to receive a message from Nexpod if the estimated price of a plan like mine drops or a new subsidy lowers my cost.</span></label>`;
   const pressed = (a, b) => `aria-pressed="${a === b}"`;
   function controls() {
     const st = s.step;
@@ -1643,7 +1766,7 @@ window.NexpodPdf = (() => {
     const next = 'Build my solar plan';
     return `<p class="err" id="err" role="alert"></p><div class="actions">${st ? '<button type="button" class="btn plain" data-act="back">Back</button>' : ''}<button type="button" class="btn go" data-act="next">${next}</button></div>`;
   }
-  const effectLine = r => r ? `Your yearly bill before solar: <b class="nowrap">${inr(r.money.todayModelYear)}</b> today → <b class="nowrap">${inr(r.money.baselineYear)}</b> with these.` : '';
+  const effectLine = r => r ? `Your yearly bill before solar: <b class="nowrap">${inr(inputs().usage.costYear)}</b> today → <b class="nowrap">${inr(r.money.baselineYear)}</b> with these.` : '';
   function amountInfo() {
     try {
       if (s.amount === 0) usage();
@@ -1663,7 +1786,7 @@ window.NexpodPdf = (() => {
     let h = head('Get your free energy in 3 min', 'Your electricity bill shows how much power you use. We turn it into a solar system, its price after subsidy, and what you’ll save.');
     h += `<div class="seg"><button type="button" class="choice" data-mode="bills" ${pressed(s.mode, 'bills')}><b>Find my bills</b><small>Use your service number and registered mobile</small></button><button type="button" class="choice" data-mode="amount" ${pressed(s.mode, 'amount')}><b>I know my bill amount</b><small>Quick estimate from what you usually pay</small></button><button type="button" class="choice" data-mode="units" ${pressed(s.mode, 'units')}><b>I know my units</b><small>Quick estimate from the units on your bill</small></button></div>`;
     if (s.mode === 'amount' || s.mode === 'units') {
-      h += `<div class="card"><h3>Your details</h3><p class="fine">Add your name and mobile number so we can keep your estimate with your contact details when you choose to save it or request a visit. These details stay in this browser tab until then.</p><div class="two"><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}" aria-describedby="cname-error" required><small class="field-error" id="cname-error" hidden>Enter your name to continue.</small></label><label class="f" for="contactphone">Mobile number<input type="tel" id="contactphone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(s.phone)}" required></label></div></div>`;
+      h += `<div class="card"><h3>Your details</h3><p class="fine">Add your name and mobile number so we can keep your estimate with your contact details when you choose to save it or request a visit. These details stay in this browser tab until then.</p><div class="two"><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar" value="${esc(s.name)}" aria-describedby="cname-error" required><small class="field-error" id="cname-error" hidden>Enter your name to continue.</small></label><label class="f" for="contactphone">Mobile number<input type="tel" id="contactphone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(s.phone)}" required></label></div>${priceAlertChoice()}</div>`;
       if (s.mode === 'amount') {
         const ai = amountInfo();
         h += `<div class="card"><h3>What do you usually pay every 2 months?</h3><label class="f" for="amount">Your 2-month electricity bill</label><div class="money-in"><span>₹</span><input type="number" id="amount" min="0" max="${MAXAMT}" step="1" inputmode="numeric" value="${isFinite(s.amount) && s.amount !== null ? s.amount : ''}" aria-describedby="amountinfo"></div><input type="range" id="amountr" min="500" max="30000" step="100" value="${Math.min(30000, Math.max(500, s.amount || 500))}" aria-label="Bill amount slider"><div class="row fine"><span>₹500</span><span>₹30,000</span></div><p id="amountinfo" class="${ai.ok ? '' : 'err'}" style="margin-top:10px">${ai.html}</p><p class="fine">Converted with the TNEB domestic (LA1A) tariff in force from 10 May 2026. Bills between ${inr(GAP.from)} and ${inr(GAP.to)} can’t occur on this tariff.</p><p class="fine" style="margin:10px 0 0">Have your bills? <button type="button" class="linkbtn inline" data-mode="bills">Find them automatically</button> for a more accurate plan.</p></div>`;
@@ -1752,25 +1875,32 @@ window.NexpodPdf = (() => {
   function evPlanBlock() {
     const opt = (v, title, body) => `<button type="button" class="choice" data-evplan="${v}" ${pressed(s.evPlan, v)}><b>${title}</b><small>${body}</small></button>`;
     let h = '<div class="seg ev-plan" role="group" aria-labelledby="future-ev">'
-      + opt('bought', 'Bought one in the last 12 months', 'We’ll find its charging in your bills, so it’s counted once and your plant isn’t oversized.')
+      + opt('bought', 'Bought one in the last 12 months', s.mode === 'bills' ? 'We’ll find its charging in your bills, so it’s counted once and your plant isn’t oversized.' : 'We’ll account for charging in your usual bill so it’s counted once.')
       + opt('planning', 'Planning to buy in the next 12 months', 'We’ll size your plant to charge it from the sun from day one.')
       + opt('none', 'No EV plans yet', 'We’ll size for your home today and leave room to add panels later.') + '</div>';
     if (s.evPlan === 'bought') {
       const n = evMonthsInBills();
       h += `<div class="card ev-since"><div class="ev-since-q"><label class="f" for="evsince">Which month did you start charging it at home?</label>`
-        + `<p class="fine" id="evsince-note">${s.evSince ? evSinceNote(n) : 'Your bills already include its charging from that month on.'}</p></div>`
+        + `<p class="fine" id="evsince-note">${s.evSince ? evSinceNote(n) : 'We estimate how much charging falls in each bill period from the month you choose.'}</p></div>`
         + `<select id="evsince"><option value=""${s.evSince ? '' : ' selected'} disabled>Choose a month</option>${evMonths().map(m => `<option value="${m.v}"${m.v === s.evSince ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>`;
     }
     return h;
   }
-  const evSinceNote = n => n ? `About ${n} month${n === 1 ? '' : 's'} of its charging ${n === 1 ? 'is' : 'are'} already in your bills. We add only the rest of the year.` : 'Its charging isn’t in your bills yet, so we add a full year.';
+  const evSinceNote = () => s.mode === 'bills'
+    ? 'We estimate the start at mid-month and split that bill by its dates.'
+    : 'For this quick estimate, we count charging from the next bill after that month.';
   function futureSection(r) {
     let h = '<section id="future" class="future-section" aria-labelledby="future-title"><h2 id="future-title">Plan for what’s next</h2><p class="lede">Thinking about an EV or new appliances? Add them below so your solar estimate covers what’s coming.</p>';
     h += '<section class="future-group" aria-labelledby="future-ev"><h2 id="future-ev">Do you have an electric vehicle, or plan to get one?</h2>';
     h += evPlanBlock();
     if (hasEv()) h += '<h3 class="ev-q">Car or scooter, and about how many km a day?</h3><div class="card pk-card ev-group">' + vehicleBlock('car') + vehicleBlock('bike') + '</div>'; // one card, car then scooter
+    if (hasEv() && r && r.usage.evUnitsYear > 0) {
+      const billedEv = (r.usage.evBillUnits || []).reduce((sum, units) => sum + units, 0);
+      h += `<div class="ev-usage-summary"><div><small>Home use${s.mode === 'bills' ? ' from your bills' : ''}</small><strong>${num(r.usage.nowUnitsYear)} <span>units/year</span></strong></div><div><small>EV charging for a full year</small><strong>${num(r.usage.evUnitsYear)} <span>units/year</span></strong></div>${s.evPlan === 'bought' && billedEv > 0 ? `<p>${s.mode === 'bills' ? `${num(billedEv)} EV units are already in your bills.` : `We estimate ${num(billedEv)} EV units in the bills after charging began.`} We count them with the EV, so they are not added to home use twice.</p>` : ''}</div>`;
+      if (r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK')) h += '<p class="ev-usage-warning" role="alert"><b>Please check your EV details.</b> Its estimated home charging is high compared with your bills. Confirm your daily distance and whether you charge it at home before requesting a quote.</p>';
+    }
     h += '</section>';
-    h += '<section class="future-group" aria-labelledby="future-appliances"><h2 id="future-appliances">Adding new appliances?</h2><p class="fine">Pick any AC, induction stove, or geyser you plan to add. Your current appliances are already covered by your bill.</p>';
+    h += '<section class="future-group" aria-labelledby="future-appliances"><h2 id="future-appliances">Adding new appliances?</h2><p class="fine">Pick any AC, induction stove, or geyser you plan to add. Your current appliances are already covered by your bill.</p><p class="fine future-help">Planning another appliance? Tell us during your free site visit, and we’ll size your final system for it.</p>';
     h += '<div class="card pk-card app-card">' + acBlock() + indBlock() + heatBlock() + '</div></section>';
     h += `<p class="fine" id="effect">${r ? effectLine(r) : ''}</p>`;
     return h + '</section>';
@@ -1781,7 +1911,7 @@ window.NexpodPdf = (() => {
   function acBlock() {
     const a = C.appliances, rows = a.ac.map((o, i) => ({ o, i })).filter(x => s.ac[x.i] > 0);
     let h = `<div class="app-part ac-card"><div class="card-head"><h3>Air conditioners</h3><span class="fine">Only new ones you’ll add</span></div>`;
-    h += `<p class="pk-q">What size of AC? Pick by the room it cools. Tap a size again to add another.</p>`;
+    h += `<p class="pk-q">What size of AC? Pick by the room it cools.</p>`;
     h += `<div class="pk-cats">${a.ac.map((o, i) => sizeChoice('ac', i, { title: tons(o), sub: o.room, cap: s.ac[i] > 0 ? `${s.ac[i]} added` : '', draw: DRAW.ac, scale: [0.78, 0.92, 1.06][i], on: s.ac[i] > 0 })).join('')}</div>`;
     // the ACs chosen so far, below the sizes: count with −/+, × removes that size
     if (rows.length) h += `<div class="pk-list ac-list">${rows.map(({ o, i }) => `<div class="pk-row" id="row-ac-${i}"><span class="pk-ph">${drawing(DRAW.ac, [0.78, 0.92, 1.06][i])}</span><div class="pk-row-txt"><p class="pk-kicker">${UI.check}<span>${tons(o)}</span></p><b>${tons(o)} AC</b><small>${esc(o.room)}</small></div><div class="pk-row-n"><span class="fine">How many?</span><div class="stepper"><button type="button" data-ac="${i}" data-d="-1" aria-label="One fewer ${o.label} AC">−</button><output aria-live="polite">${s.ac[i]}</output><button type="button" data-ac="${i}" data-d="1" aria-label="One more ${o.label} AC">+</button></div></div>${clearButton('ac', `${tons(o)} AC`, i)}</div>`).join('')}</div>`;
@@ -1849,20 +1979,21 @@ window.NexpodPdf = (() => {
 
   function screen5(r) {
     let h = head('Your solar plan', 'Based on the usage and additions you shared. We’ll confirm the system and price after a site visit. Download it as a PDF from the button below.');
+    if (r.flags.some(f => f.code === 'EV_IN_BILLS_CHECK')) h += '<p class="ev-usage-warning" role="alert"><b>EV estimate needs checking.</b> The charging estimated from your distance is high compared with your bills. Please confirm your distance and home charging before requesting a quote.</p>';
     // The same sheet as the printed report (report(), .p1-* CSS), scaled to the column by fitSheet()
     h += `<div class="plan-sheet" id="sheet">${report(r)}</div>`;
     const phone = SET.contactPhone ? `<p>Or call <b class="nowrap">${esc(SET.contactPhone)}</b></p>` : '';
     if (!sharedReadOnly && !s.name.trim()) h += `<div class="card on"><h3>Whose plan is this? <span class="opt-l">(optional)</span></h3><p class="fine">Add a name and it’s printed on your savings report.</p><label class="f" for="cname">Your name<input type="text" id="cname" maxlength="60" autocomplete="name" placeholder="e.g. D. Saravanakumar"></label></div>`;
     h += `<div class="cta"><div><h2>Ready to see it on your roof?</h2><p>Book a free site visit. We confirm the system and price, then handle the paperwork.</p>${phone}</div><button type="button" class="btn go" data-act="visit">Contact us to get a free site visit</button></div>`;
     // Back, then Download and Share right beside it. A shared (read-only) plan has nothing to go back to.
-    h += `<div class="actions" style="margin-top:0">${sharedReadOnly ? '' : '<button type="button" class="btn plain" data-act="back" aria-label="Back to your usage, EVs and appliances">← Back</button>'}<button type="button" class="btn go near" data-act="pdf">Download PDF</button><button type="button" class="btn plain near" data-act="share">${UI.share}<span>Share PDF</span></button></div>`
-      + `<p class="fine share-status" id="sharestatus" role="status">${API.enabled ? `Sharing sends the PDF and a link to this plan. The link works for ${SHARE_DAYS} days.` : ''}</p>`;
+    h += `<div class="actions" style="margin-top:0">${sharedReadOnly ? '' : '<button type="button" class="btn plain" data-act="back" aria-label="Back to your usage, EVs and appliances">← Back</button>'}<button type="button" class="btn go near" data-act="pdf">Download Plan</button><button type="button" class="btn plain near" data-act="share">${UI.share}<span>Share Plan</span></button></div>`
+      + `<p class="fine share-status" id="sharestatus" role="status">${API.enabled ? `Share the link to this final plan. Warning: it expires in ${SHARE_DAYS} days.` : ''}</p>`;
     h += `<details><summary>How we worked this out</summary><ul>
       <li>Usage: ${s.mode === 'bills' ? 'the units on your bills, scaled to a year' : s.mode === 'units' ? 'the units you entered, scaled to a year' : 'your bill amount turned into units with the TNEB LA1A tariff (net of subsidy, from 10 May 2026)'}, plus the EV and appliances you added.</li>
-      <li>Size: units a year ÷ ${num(C.sizingYield)} units per kW, rounded up to whole ${C.defaultPanelW} W panels, capped at ${maxPanels()} panels to stay within the ${C.systemCapKw} kW limit for the lowest network charge.</li>
-      <li>Savings: ${num(C.districts[r.district].yield)} units per kW a year (${esc(r.district)}, PVGIS). Bill after solar = tariff on the units solar doesn’t cover + ₹${C.pricing.networkRateUpTo10Kw.toFixed(2)} network charge per unit generated.</li>
-      <li>Price: ${inr(C.pricing.dcrPricePerKw)} per kW for DCR systems up to ${C.pricing.dcrMaxKw} kW, ${inr(C.pricing.nonDcrPricePerKw)} per kW above. Subsidy: ${inr(C.pricing.subsidyFirstKwRate)} per kW for the first 2 kW and ${inr(C.pricing.subsidyThirdKwRate)} for the third, DCR only.</li>
-      <li>Payback = what you pay ÷ yearly saving. It leaves out financing, panel ageing, maintenance and future tariff changes.</li>
+      <li>Size: yearly units with a ${num(C.pricing.sizingLoadBufferPct * 100)}% sizing margin, rounded to whole ${C.defaultPanelW} W panels.</li>
+      <li>Savings: ${num(C.sizingYield)} units per kW a year. We price each bill separately, include solar credit carried between bills, and add the network charge.</li>
+      <li>Price and subsidy: your plan uses the current reference prices and eligible DCR subsidy. We confirm the final amount after a site visit.</li>
+      <li>Simple payback divides your net cost by today's annual saving. The money-back estimate includes the reference EB rate increase.</li>
       <li>Rates version ${esc(r.configVersion)}. Tariffs, subsidy and network charges change; your quote confirms the rates on the day.</li></ul></details>`;
     return h;
   }
@@ -1924,7 +2055,8 @@ window.NexpodPdf = (() => {
   const flagOf = (r, code) => r.flags.find(f => f.code === code);
   function moneyChart(cost, save, pb, years) {
     const W = 640, H = 180, l = 6, rr = 6, t = 26, b = 44;
-    const end = save * years - cost, lo = -cost, hi = Math.max(end, 0);
+    const totalAt = yr => save * (C.pricing.tariffEscalationRate ? (Math.pow(1 + C.pricing.tariffEscalationRate, yr) - 1) / C.pricing.tariffEscalationRate : yr) - cost;
+    const end = totalAt(years), lo = -cost, hi = Math.max(end, 0);
     const y = v => t + (hi - v) / (hi - lo || 1) * (H - t - b), x = yr => l + yr / years * (W - l - rr);
     const zero = y(0), crossX = x(Math.min(pb, years));
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="rb-chart" role="img" aria-label="Money back in year ${pb.toFixed(1)}">`;
@@ -1932,7 +2064,7 @@ window.NexpodPdf = (() => {
     if (pb < years) svg += `<path d="M${crossX} ${zero}L${x(years)} ${y(end)}L${x(years)} ${zero}Z" class="pos"/>`;
     for (let yr = 0; yr <= years; yr++) svg += `<line x1="${x(yr)}" x2="${x(yr)}" y1="${zero - 3}" y2="${zero + 3}" class="axis"/>`;
     svg += `<line x1="${x(0)}" x2="${x(years)}" y1="${zero}" y2="${zero}" class="axis"/>`;
-    svg += `<line x1="${x(0)}" y1="${y(lo)}" x2="${x(years)}" y2="${y(end)}" class="ln"/>`;
+    svg += `<polyline points="${Array.from({ length: years + 1 }, (_, yr) => `${x(yr)},${y(totalAt(yr))}`).join(' ')}" class="ln" fill="none"/>`;
     svg += `<text x="${x(0)}" y="${y(lo) + 18}" class="k neg-t">−${lakh(cost)} you pay</text>`;
     if (pb <= years) svg += `<circle cx="${crossX}" cy="${zero}" r="6" class="dot"/><text x="${crossX > W * .68 ? crossX - 10 : crossX + 10}" y="${zero + 18}" text-anchor="${crossX > W * .68 ? 'end' : 'start'}" class="k">Money back: year ${pb.toFixed(1)}</text>`;
     if (end > 0) svg += `<text x="${x(years) - 2}" y="${y(end) - 9}" text-anchor="end" class="k">+${lakh(end)} by year ${years}</text>`;
@@ -1942,21 +2074,26 @@ window.NexpodPdf = (() => {
 
   function report(r) {
     const m = r.money, sol = r.solar, inv = r.inverter, u = r.usage;
+    const reportLogo = document.querySelector('.brand img').getAttribute('src');
     const sunH = sol.kwp ? sol.generationYear / sol.kwp / 365 : 0;
     const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     const billCount = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').length : 0;
-    const billNow = u.nowCostYear / 6, billBase = m.baselineYear / 6, billAfter = m.billAfter2m;
-    const extra = u.evUnitsYear + u.appUnitsYear, pb = m.paybackYears;
+    const billNow = inputs().usage.costYear / 6, homeBillNow = u.nowCostYear / 6, billBase = m.baselineYear / 6, billAfter = m.billAfter2m;
+    const extra = u.evUnitsYear + u.appUnitsYear, pb = m.moneyBackYears ?? m.paybackYears ?? null;
     const sec = (n, title) => `<h3 class="p1-label"><i>${n}</i>${title}</h3>`;
-    const billRows = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').map((b, i) => ({ units: +b.units, label: b.date ? new Date(b.date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : `Bill ${i + 1}` })).filter(b => Number.isFinite(b.units) && b.units >= 0) : [];
-    const sampleRows = billRows.length ? billRows : [{ units: Math.round(u.nowUnitsYear / 6), label: 'Typical' }];
+    const billRows = s.mode === 'bills' ? s.bills.filter(b => b.units !== '').map((b, i) => ({ units: +b.units, home: u.homeBillUnits?.[i] ?? +b.units, ev: u.evBillUnits?.[i] ?? 0, label: b.date || b.periodTo ? new Date((b.date || b.periodTo) + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : `Bill ${i + 1}` })).filter(b => Number.isFinite(b.units) && b.units >= 0) : [];
+    // Amount and units entries repeat one typical bill across six estimated months in the selected billing cycle.
+    const sampleRows = billRows.length ? billRows : Array.from({ length: 6 }, (_, i) => ({ units: (u.homeBillUnits?.[i] ?? u.nowUnitsYear / 6) + (u.evBillUnits?.[i] ?? 0), home: u.homeBillUnits?.[i] ?? u.nowUnitsYear / 6, ev: u.evBillUnits?.[i] ?? 0, label: inputs().usage.billMonths?.[i] ? new Date(inputs().usage.billMonths[i] + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short' }) : '' }));
     const maxBill = Math.max(1, ...sampleRows.map(b => b.units));
-    const bars = `<div class="p1-usage-bars${billRows.length ? '' : ' estimated'}">${sampleRows.slice(-6).map(b => `<div><i style="height:${Math.max(3, Math.round(b.units / maxBill * 18))}mm"></i><span>${esc(b.label)}</span></div>`).join('')}</div>`;
+    const evAlreadyInBills = sampleRows.reduce((sum, b) => sum + b.ev, 0);
+    const bars = `<div class="p1-chart-title">Units per 2-month bill${billRows.length ? '' : ' (estimated)'}${evAlreadyInBills > 0 ? ' · dark green = EV charging' : ''}</div><div class="p1-usage-bars${billRows.length ? '' : ' estimated'}">${sampleRows.slice(-6).map(b => `<div><i style="height:${Math.min(11, Math.max(2, Math.round(b.units / Math.max(3000, maxBill) * 11)))}mm"><span class="p1-ev-slice" style="height:${Math.min(100, b.ev / Math.max(b.units, 1) * 100)}%"></span></i><span>${esc(b.label)}</span></div>`).join('')}</div>`;
     const additions = r.extras.ev.map(e => {
       const bucket = C.ev[e.type].find(b => b.id === e.bucket) || C.ev[e.type][0];
       const title = bucket.label;
       const battery = bucket.battery ? `, ${bucket.battery[0].toLowerCase() + bucket.battery.slice(1)} battery` : '';
-      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW charger${e.inBillsMonths ? ` / ${e.inBillsMonths} month${e.inBillsMonths === 1 ? '' : 's'} in your bills` : ''}</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
+      const since = inputs().evs.find(inputEv => inputEv.type === e.type)?.chargingSince;
+      const sinceLabel = since && /^\d{4}-\d{2}$/.test(since) ? ` / charging since ${new Date(since + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}` : '';
+      return `<div class="p1-add"><span class="p1-add-icon">${IC[e.type]}</span><div><b>${esc(title)}${esc(battery)}</b><span>${num(e.km)} km/day / ${bucket.chargerKw} kW charger${sinceLabel}</span></div><strong>+${num(e.kwhYear)}</strong></div>`;
     });
     if (u.appUnitsYear) {
       const picks = [];
@@ -1967,6 +2104,10 @@ window.NexpodPdf = (() => {
       additions.push(`<div class="p1-add"><span class="p1-add-icon">${s.ac.some(n => n > 0) || !picks.length ? IC.ac : IC.plug}</span><div><b>New appliances</b><span>${esc(what)}</span></div><strong>+${num(u.appUnitsYear)}</strong></div>`);
     }
     if (!additions.length) additions.push('<p class="p1-no-add">No new electric loads added.</p>');
+    const evHeading = u.evUnitsYear ? (s.evPlan === 'bought' ? 'Your electric vehicle' : 'Your new electric vehicle') : 'Your new electric needs';
+    const evKind = r.extras.ev.length === 1 ? (r.extras.ev[0].type === 'car' ? 'car' : 'scooter') : 'EVs';
+    const evBillDetails = sampleRows.filter(b => b.ev > 0).map(b => `${num(b.ev)} in ${esc(b.label)}`);
+    const evSummary = evAlreadyInBills > 0 ? `<p class="p1-ev-summary">${billRows.length ? `Your bills show ${num(billRows.reduce((sum, b) => sum + b.units, 0))} units. About <b>${num(evAlreadyInBills)}</b> were your ${evKind} charging${evBillDetails.length <= 2 ? ` (${evBillDetails.join(' and ')}; dark green below)` : ' (dark green below)'}. We take those out here and count the ${evKind} in box 2.` : `About <b>${num(evAlreadyInBills)} units</b> in your estimated bills were ${evKind} charging (dark green below). We take those out here and count the ${evKind} in box 2.`}</p>` : '';
     const segs = [['Home', u.nowUnitsYear, 'home']];
     r.extras.ev.forEach(e => segs.push([e.type === 'car' ? 'Car' : 'Bike', e.kwhYear, e.type]));
     if (u.appUnitsYear) segs.push(['Appliances', u.appUnitsYear, 'app']);
@@ -1985,21 +2126,23 @@ window.NexpodPdf = (() => {
     const billBar = (label, value, type) => `<div class="p1-bill-row ${type}"><span>${label}</span><div><i class="${type}" style="width:${Math.max(1.5, value / ceiling * 100)}%"></i></div><strong>${inr(value)}</strong></div>`;
     const withLoadsLabel = u.evUnitsYear && !u.appUnitsYear ? 'With EVs, no solar' : 'With new loads, no solar';
     const years = 10;
-    const after = m.savingYear * 10 - m.netCost;
+    const after = m.gain10Year ?? (m.savingYear * 10 - m.netCost);
     const footSource = billCount ? `your last ${billCount} EB ${billCount === 1 ? 'bill' : 'bills'}` : s.mode === 'bills' ? 'your saved EB usage' : s.mode === 'units' ? `your usual ${num(s.units)} units every 2 months` : `your usual EB bill of ${inr(s.amount)}`;
     const meta = `<div class="p1-meta">${s.name.trim() ? `<b>${esc(s.name.trim())}</b>` : '<b>Your solar plan</b>'}<span>${s.mode === 'bills' && s.service ? `Service no. ${esc(svcFmt(s.service))} / ` : ''}${today}</span></div>`;
+    const reportContact = SET.contactPhone ? `<a class="p1-contact" href="tel:+${esc(SET.contactPhone.replace(/\D/g, ''))}" aria-label="Call Nexpod at ${esc(SET.contactPhone)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.9L7 10a16 16 0 0 0 7 7l1.6-2a2 2 0 0 1 1.9-.6l2.8.5a2 2 0 0 1 1.7 2z"/></svg><span><b>Questions? Call us</b><small>${esc(SET.contactPhone)}</small></span></a>` : '';
     const maintenance = C.report && C.report.freeMaintenanceYears;
-    const microAddOn = C.report && C.report.microInverterAddOn;
+    const supplierPair = (C.inverterCost || []).find(x => x.kw === inv.kw && x.phase === inv.phase);
+    const microAddOn = m.microInverterAddOn ?? (supplierPair && supplierPair.deyeCost != null && supplierPair.hoymilesCost != null ? Math.round((supplierPair.hoymilesCost - supplierPair.deyeCost) * (1 + C.pricing.microGstRate) * (1 + C.pricing.microMarkupRate) / 100) * 100 : null);
     const microBrand = C.report && C.report.microInverterBrand;
     const subsidyBox = m.subsidy > 0 ? `<div class="p1-subsidy"><div class="p1-subsidy-title">GOVERNMENT SUBSIDY</div><div class="p1-subsidy-row"><span>Subsidy after approval</span><strong>−${inr(m.subsidy)}</strong></div><p>We help you apply. The subsidy is released after installation and verification, subject to scheme eligibility and bank or loan rules.</p></div>` : '';
     return `<div class="p1-page">
-      <header class="p1-head"><img src="data:image/png;base64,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" alt="Nexpod">${meta}</header>
+      <header class="p1-head"><img src="${reportLogo}" alt="Nexpod"><div class="p1-head-right">${meta}${reportContact}</div></header>
       <div class="p1-banner"><div><span>Your saving every year</span><strong>${inr(m.savingYear)}</strong></div><div class="right"><strong>${pb === null ? 'N/A' : pb.toFixed(1) + ' years'}</strong><span>to get full money back</span></div></div>
       <div class="p1-benefits"><div><b>Planned for today and tomorrow</b><span>Sized from your usage, with room for your future needs.</span></div><div><b>We do everything, start to finish</b><span>Fitting, EB approval, net meter and subsidy help.</span></div><div><b>We stay with you after installation</b><span>Support a call away, and solar output on your phone.</span></div><div><b>Top brands, no shortcuts</b><span>${esc(inv.brand)} inverter, ${esc(sol.panelType)} panels and certified cables.</span></div></div>
-      <section class="p1-card p1-usage"><div>${sec(1, 'Your electricity use now')}<div class="p1-main">${num(u.nowUnitsYear)}<small>units per year</small></div><p>${inr(billNow)} per EB bill (2 months) / ${inr(u.nowCostYear)} per year</p>${bars}</div><div>${sec(2, extra ? 'Your new electric needs' : 'Your future energy needs')}<div class="p1-main">+${num(extra)}<small>units per year</small></div><p>Added to your current annual usage</p><div class="p1-additions">${additions.join('')}</div></div></section>
+      <section class="p1-card p1-usage"><div>${sec(1, 'Your electricity use now')}<div class="p1-main">${num(u.nowUnitsYear)}<small>units per year, home only</small></div><p>${inr(homeBillNow)} per 2 months for home use / ${inr(u.nowCostYear)} per year</p>${evSummary}${bars}</div><div>${sec(2, evHeading)}<div class="p1-main">+${num(u.evUnitsYear || extra)}<small>units per year</small></div><p>${u.evUnitsYear ? 'Estimated full-year EV charging' : 'Added to your current annual usage'}${u.evUnitsYear && u.appUnitsYear ? ` · New appliances: +${num(u.appUnitsYear)} units/year` : ''}</p><div class="p1-additions">${additions.join('')}</div></div></section>
       <section class="p1-card p1-plan"><div class="p1-total-block">${sec(3, 'Total units you need')}${stack}</div><div class="p1-plan-cols"><div>${sec(4, 'Your solar plant')}<div class="p1-main">${sol.kwp.toFixed(1)} kW</div><p class="p1-tags"><span>${sol.panels} x ${sol.panelW} W ${sol.panelType} panels</span><span>${inv.kw} kW ${inv.phase}-phase ${esc(inv.brand)} inverter</span></p><p class="p1-mini">${num(r.roof.sqft)} sq ft roof space</p>${flow}<div class="p1-stats"><span><b>${sunH.toFixed(1)} hours</b> good sun/day</span><span><b>${num(sol.generationYear / 365)} units</b> made/day</span><span><b>${num(sol.generationYear)} units</b> made/year</span></div>${caveats.length ? `<p class="p1-mini p1-caution">${esc(caveats.join(' '))}</p>` : ''}${room > 0 ? `<p class="p1-room">Space for ${room} more ${room === 1 ? 'panel' : 'panels'}</p>` : ''}</div><div>${sec(5, 'Your price')}<div class="p1-price"><strong>${inr(m.price)}</strong><span>you pay</span></div>${m.subsidy > 0 ? `<p class="p1-after">${inr(m.netCost)} after subsidy</p>` : ''}<p>Full turnkey price. Panels, inverter, structure, wiring and fitting included.${maintenance ? ` ${maintenance} ${maintenance === 1 ? 'year' : 'years'} free maintenance.` : ''}</p>${microAddOn ? `<p class="p1-micro">+ ${inr(microAddOn)} for ${esc(microBrand || 'micro')} micro inverter</p>` : ''}${subsidyBox}</div></div></section>
-      <section class="p1-card p1-outcome"><div>${sec(6, 'Your EB bill every 2 months')}<div class="p1-billbars">${billBar('Now', billNow, 'now')}${extra ? billBar(withLoadsLabel, billBase, 'base') : ''}${billBar('With Nexpod solar', billAfter, 'solar')}</div><div class="p1-bill-note"><div><b>${inr(m.residualBillYear / 6)}</b><span>${m.residualBillYear < 1 ? 'for units, because solar makes all your units' : 'for units solar cannot cover'}</span></div><div><b>${inr(m.networkChargeYear / 6)}</b><span>grid charge to TNPDCL: \u20b9${C.pricing.networkRateUpTo10Kw.toFixed(2)} for each unit your solar plant makes.</span></div></div></div><div class="p1-pay"><div>${sec(7, 'Your money back')}<h2>${pb === null ? 'Savings every year' : `Full money back in <em>${pb.toFixed(1)} years</em>.`}${after > 0 ? ` After that, <em>${lakh(after)}</em> extra saving in 10 years.` : ''}</h2><p>At today's EB rates. Higher future rates could shorten payback.</p></div>${moneyChart(m.netCost, m.savingYear, pb === null ? years + 1 : pb, years)}</div></section>
-      <footer class="p1-foot">Based on ${esc(footSource)}, ${sunH.toFixed(1)} hours of sun per day (${esc(r.district)}) and today's EB rates. Final price after site visit.</footer>
+      <section class="p1-card p1-outcome"><div>${sec(6, 'Your EB bill every 2 months')}<div class="p1-billbars">${billBar('Now', billNow, 'now')}${extra ? billBar(withLoadsLabel, billBase, 'base') : ''}${billBar('With Nexpod solar', billAfter, 'solar')}</div><div class="p1-bill-note"><div><b>${inr(m.residualBillYear / 6)}</b><span>${m.residualBillYear < 1 ? 'for units, because solar makes all your units' : 'for units solar cannot cover'}</span></div><div><b>${inr(m.networkChargeYear / 6)}</b><span>grid charge to TNPDCL: \u20b9${C.pricing.networkRateUpTo10Kw.toFixed(2)} for each unit your solar plant makes.</span></div></div></div><div class="p1-pay"><div>${sec(7, 'Your money back')}<h2>${pb === null ? 'Savings every year' : `Full money back in <em>${pb.toFixed(1)} years</em>.`}${after > 0 ? ` After that, <em>${lakh(after)}</em> extra saving in 10 years.` : ''}</h2><p>Assumes EB rates rise by ${(C.pricing.tariffEscalationRate * 100).toFixed(1)}% each year.</p></div>${moneyChart(m.netCost, m.savingYear, pb === null ? years + 1 : pb, years)}</div></section>
+      <footer class="p1-foot">Based on ${esc(footSource)}, ${sunH.toFixed(1)} hours of sun per day and EB rates going up ${(C.pricing.tariffEscalationRate * 100).toFixed(1)}% per year. Final price after site visit.${flagOf(r, 'EV_IN_BILLS_CHECK') ? ' EV home-charging estimate needs confirmation before quoting.' : ''}</footer>
     </div>`;
   }
 
@@ -2014,9 +2157,9 @@ window.NexpodPdf = (() => {
     fit(); sheetRO = new ResizeObserver(fit); sheetRO.observe(wrap);
   }
 
-  /* ---------- Download PDF / Share PDF: the same sheet as on screen, as an A4 PDF file (pdf.js) ---------- */
+  /* ---------- Download the A4 report; share the final-page link separately ---------- */
   const pdfName = () => { const who = s.name.trim(); return 'Nexpod-Solar-Plan' + (who ? '-' + who.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') : '') + '.pdf'; };
-  // Built once per sheet: a second tap (e.g. Share after Download, or "Tap again to share") reuses the file
+  // Built once per sheet so repeat downloads reuse the file.
   let pdfCache = { html: '', blob: null };
   async function planPdf(r) {
     const html = report(r);
@@ -2039,41 +2182,38 @@ window.NexpodPdf = (() => {
   // The plan's link (?code=…), valid SHARE_DAYS days. Waits for the share code the plan screen asked for; '' without a backend.
   async function planLink(r) {
     if (!API.enabled) return '';
+    if (sharedPlanData && Date.now() - shareState.at >= SHARE_DAYS * 864e5) return '';
     if (!sharedPlanData) ensureShare(r);
     for (let i = 0; i < 80 && shareState.status === 'loading'; i++) await new Promise(ok => setTimeout(ok, 100));
     return shareState.status === 'ready' && shareState.code ? shareUrl(shareState.code) : '';
   }
   const linkUntil = () => new Date((shareState.at || Date.now()) + SHARE_DAYS * 864e5).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  // Share PDF: the phone's own share sheet (WhatsApp, Gmail, Drive…) with the PDF attached and the link in the message.
-  // Without a share sheet (most desktops): download the PDF and copy the link.
-  function sharePdf(btn) {
+  // Share only the saved final-page URL. Desktop browsers copy it to the clipboard.
+  function shareLink(btn) {
     const { r } = compute(); if (!r) return;
     const say = t => { const el = $('sharestatus'); if (el) el.textContent = t; };
-    return busy(btn, 'Preparing…', async () => {
-      let file, link = '';
+    return busy(btn, 'Preparing link…', async () => {
+      const link = await planLink(r);
+      if (!link) { say(shareState.error || 'Could not create the plan link. Please try again.'); return; }
+      const until = linkUntil();
       try {
-        file = new File([await planPdf(r)], pdfName(), { type: 'application/pdf' });
-        link = await planLink(r);
-      } catch { say('Your plan could not be turned into a PDF here. Use Download PDF instead.'); return; }
-      const until = link ? linkUntil() : '';
-      const text = link ? `My Nexpod solar plan. View it online (link valid for ${SHARE_DAYS} days, until ${until}): ${link}` : 'My Nexpod solar plan.';
-      try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ title: 'Nexpod Solar Plan', text, files: [file] });
-        else if (navigator.share) { await navigator.share(link ? { title: 'Nexpod Solar Plan', text, url: link } : { title: 'Nexpod Solar Plan', text }); window.NexpodPdf.save(file, file.name); }
-        else {
-          window.NexpodPdf.save(file, file.name);
-          let copied = false;
-          if (link) try { await navigator.clipboard.writeText(link); copied = true; } catch { /* clipboard blocked */ }
-          say(link ? `PDF downloaded. ${copied ? 'Link copied' : 'Link'}: ${link} (valid until ${until}).` : 'PDF downloaded. Attach it to a message or email to share it.');
+        if (navigator.share) {
+          await navigator.share({ title: 'Nexpod Solar Plan', text: `View my solar plan. This link expires in ${SHARE_DAYS} days (on ${until}).`, url: link });
+          say(`Plan link shared. It expires on ${until}.`);
           return;
         }
-        say(link ? `Shared. The link works until ${until}.` : '');
       } catch (e) {
         if (e && e.name === 'AbortError') return; // the share sheet was closed
-        // The PDF took longer than the browser allows after a tap: it's ready now, so one more tap opens the sheet
-        if (e && e.name === 'NotAllowedError') { say('Your PDF is ready. Tap Share PDF again to send it.'); return; }
-        say('Sharing didn’t work in this browser. Use Download PDF instead.');
       }
+      let copied = false;
+      try { await navigator.clipboard.writeText(link); copied = true; } catch { /* clipboard unavailable */ }
+      if (!copied) {
+        const field = document.createElement('textarea');
+        field.value = link; field.style.position = 'fixed'; field.style.left = '-9999px';
+        document.body.appendChild(field); field.select();
+        try { copied = document.execCommand('copy'); } catch { /* copying unavailable */ } finally { field.remove(); }
+      }
+      say(copied ? `Plan link copied. It expires on ${until}.` : `Copy this plan's URL from the address bar. It expires on ${until}.`);
     });
   }
 
@@ -2178,14 +2318,14 @@ window.NexpodPdf = (() => {
       else if (a === 'fetchbills') { showErr(''); fetchBills(); }
       else if (a === 'visit') openLead();
       else if (a === 'pdf') downloadPdf(b);
-      else if (a === 'share') sharePdf(b);
+      else if (a === 'share') shareLink(b);
     } catch (err) { showErr(err.message); }
   });
 
   document.addEventListener('input', e => {
     const x = e.target;
     if (x.id === 'fetchservice') { lookup.service = x.value.replace(/\D/g, '').slice(0, 12); x.value = lookup.service; return; }
-    if (x.id === 'fetchmobile') { lookup.mobile = x.value.replace(/\D/g, '').slice(0, 10); x.value = lookup.mobile; return; }
+    if (x.id === 'fetchmobile') { lookup.mobile = x.value.replace(/\D/g, '').slice(0, 10); x.value = lookup.mobile; if (s.priceAlertOptIn) { s.phone = lookup.mobile; save(); } return; }
     if (x.id === 'amount' || x.id === 'amountr') {
       s.amount = x.value === '' ? NaN : +x.value;
       if (x.id === 'amountr') $('amount').value = x.value; else if (isFinite(s.amount)) $('amountr').value = Math.min(30000, Math.max(500, s.amount));
@@ -2218,13 +2358,31 @@ window.NexpodPdf = (() => {
   document.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'fetchconsent') lookup.consent = x.checked;
+    if (x.id === 'pricealert') {
+      const oldCode = !x.checked && s.priceAlertOptIn && shareState.status === 'ready' ? shareState.code : '';
+      let oldPhone = s.phone;
+      if (oldCode) try { oldPhone = JSON.parse(shareState.key).priceAlertContact?.phone || oldPhone; } catch { /* use current phone */ }
+      s.priceAlertOptIn = x.checked;
+      if (x.checked && s.mode === 'bills' && lookup.mobile) s.phone = lookup.mobile;
+      save();
+      if (oldCode && API.enabled) API.withdrawPriceAlert(oldCode, oldPhone).then(() => {
+        if (shareState.code === oldCode) {
+          Object.assign(shareState, { key: '', code: '', status: 'idle', error: '', at: 0 });
+          try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ }
+          syncBrowserUrl();
+        }
+      }).catch(() => {
+        if (!s.priceAlertOptIn) { s.priceAlertOptIn = true; save(); render(); }
+        showErr('Could not turn off price updates. Please try again or contact us.');
+      });
+    }
     if (x.id === 'evsince') { s.evSince = x.value; const note = $('evsince-note'); if (note) note.textContent = evSinceNote(evMonthsInBills()); showErr(''); live(); }
   });
 
-  // Sharing saves an anonymous plan. Contact details are submitted only with a site-visit request.
+  // Sharing saves contact details only when the customer opts in to price updates.
   const SHARE_KEY = KEY + '-share';
-  // Shared plan links stop working after SHARE_DAYS days (sent to the server as expiresInDays; checked again when a link is opened)
-  const SHARE_DAYS = SET.shareLinkDays || 15;
+  // The backend and the page both reject shared plan links after 15 days.
+  const SHARE_DAYS = 15;
   const shareState = { key: '', code: '', status: 'idle', error: '', at: 0 };
   try {
     const saved = JSON.parse(sessionStorage.getItem(SHARE_KEY));
@@ -2244,8 +2402,8 @@ window.NexpodPdf = (() => {
   function fetchCard() {
     return `<div class="card fetch-card"><h3>Get your bills automatically</h3><p class="fine">Enter your TNPDCL service number and registered mobile number. We will find up to six bills covering about a year.</p>`
       + `<div class="two fetch-fields"><label class="f" for="fetchservice">Service number<input id="fetchservice" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Number on your TNPDCL bill" value="${esc(lookup.service || s.service)}" ${lookup.busy ? 'disabled' : ''}></label>`
-      + `<label class="f" for="fetchmobile">Registered mobile number<input id="fetchmobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(lookup.mobile)}" ${lookup.busy ? 'disabled' : ''}></label></div>`
-      + `<label class="check fetch-consent"><input type="checkbox" id="fetchconsent" ${lookup.consent ? 'checked' : ''} ${lookup.busy ? 'disabled' : ''}> I authorize Nexpod to retrieve my TNPDCL invoices for this estimate.</label>`
+      + `<label class="f" for="fetchmobile">Registered mobile number<input id="fetchmobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(lookup.mobile || s.phone)}" ${lookup.busy ? 'disabled' : ''}></label></div>`
+      + `<label class="check fetch-consent"><input type="checkbox" id="fetchconsent" ${lookup.consent ? 'checked' : ''} ${lookup.busy ? 'disabled' : ''}><span>I authorize Nexpod to retrieve my TNPDCL invoices for this estimate.</span></label>${priceAlertChoice()}`
       + `<div class="fetch-actions"><button type="button" class="btn go" data-act="fetchbills" ${lookup.busy ? 'disabled' : ''}>${lookup.busy ? 'Finding bills…' : 'Find my bills'}</button></div>`
       + `<p role="status" class="fetch-status ${lookup.error ? 'err' : 'fine'}">${esc(lookup.error || lookup.message)}</p><p class="fine fetch-help">If bills cannot be found, choose “I know my bill amount” or “I know my units” above.</p></div>`;
   }
@@ -2265,6 +2423,8 @@ window.NexpodPdf = (() => {
     const ph = String(pick(c, 'phase') || '').toLowerCase();
     const bills = (Array.isArray(res.bills) ? res.bills : []).map(b => ({
       date: iso(pick(b, 'date', 'billDate', 'assessmentDate')),
+      periodFrom: iso(pick(b, 'periodFrom')),
+      periodTo: iso(pick(b, 'periodTo')),
       units: numv(pick(b, 'units', 'consumption', 'unitsConsumed')),
       amount: numv(pick(b, 'amount', 'billAmount')),
       maxDemandKw: numv(pick(b, 'maxDemandKw', 'maxDemand')),
@@ -2289,7 +2449,7 @@ window.NexpodPdf = (() => {
 
   // Figures from the backend → the bills, connection, name and service number used for the plan.
   function applyBills(r) {
-    s.bills = Array.from({ length: 6 }, (_, i) => { const b = r.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '' } : { units: '', amount: '', demand: '' }; });
+    s.bills = Array.from({ length: 6 }, (_, i) => { const b = r.bills[i]; return b ? { units: String(+b.units.toFixed(2)), amount: b.amount === null ? '' : String(b.amount), demand: b.maxDemandKw === null ? '' : String(b.maxDemandKw), date: b.date || '', periodFrom: b.periodFrom || '', periodTo: b.periodTo || '' } : { units: '', amount: '', demand: '' }; });
     s.conn = { sanctioned: r.conn.sanctionedLoadKw > 0 && r.conn.sanctionedLoadKw <= 100 ? String(r.conn.sanctionedLoadKw) : '', phase: r.conn.phase || '', rts: !!r.conn.solarRts };
     // The bill's name and service number win. If the bills have none, keep what the customer typed but drop an old bill's.
     s.name = r.name || (s.name === billWho.name ? '' : s.name);
@@ -2311,6 +2471,9 @@ window.NexpodPdf = (() => {
       up = { services: found.services, warnings: found.warnings };
       applyBills(found);
       s.usageShown = true;
+      // Keep the verified number for this tab and the saved plan. Price-update
+      // consent remains a separate, optional choice.
+      s.phone = lookup.mobile;
       lookup.mobile = '';
       lookup.message = `Found ${plural(found.bills.length, 'bill', 'bills')}. Please check the readings below.`;
     }).catch(e => {
@@ -2322,13 +2485,11 @@ window.NexpodPdf = (() => {
   }
 
   // Sub total under the bills table (engine billTotals, the same sums the plan scales to a year):
-  // units and amounts added up (* = an amount worked out from the tariff), the highest max demand, and the average per bill.
+  // units and amounts added up (* = an amount worked out from the tariff).
   function billFoot(rows) {
     const t = E.billTotals(rows.map(x => ({ units: +x.b.units, amount: numOrNull(x.b.amount), maxDemandKw: numOrNull(x.b.demand) })), C);
     if (!t.count) return '';
-    let f = `<tfoot><tr class="bill-sub"><th scope="row">Sub total <span class="rd-tag">${plural(t.count, 'bill', 'bills')}</span></th><td class="n">${num(t.units)}</td><td class="n">${inr(t.amount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n">${t.maxDemandKw !== null ? `${t.maxDemandKw.toFixed(2)} kW <small>highest</small>` : '—'}</td></tr>`;
-    if (t.count > 1) f += `<tr class="bill-avg"><th scope="row">Average per bill</th><td class="n">${num(t.avgUnits)}</td><td class="n">${inr(t.avgAmount)}${t.estimatedAmounts ? '*' : ''}</td><td class="n"></td></tr>`;
-    return f + '</tfoot>';
+    return `<tfoot><tr class="bill-sub"><th scope="row">Sub total <span class="rd-tag">${plural(t.count, 'bill', 'bills')}</span></th><td class="n">${num(t.units)}</td><td class="n">${inr(t.amount)}${t.estimatedAmounts ? '*' : ''}</td><td></td></tr></tfoot>`;
   }
   // Read-only summary of what the backend read. To change a figure, the customer removes or replaces a file.
   function readCard() {
@@ -2368,10 +2529,12 @@ window.NexpodPdf = (() => {
   }
   function ensureShare(r) {
     if (!API.enabled) { shareState.status = 'unavailable'; return; }
-    const inp = inputs(), key = JSON.stringify({ inputs: inp, configVersion: r.configVersion });
-    if (shareState.key === key && (shareState.status === 'ready' || shareState.status === 'loading')) return;
+    const inp = inputs(), alertContact = s.priceAlertOptIn ? { name: s.name.trim(), phone: s.phone || lookup.mobile } : null;
+    const contact = { name: s.name.trim(), phone: s.phone };
+    const key = JSON.stringify({ inputs: inp, configVersion: r.configVersion, calcRevision: SHARE_CALC_REVISION, contact, priceAlertConsent: s.priceAlertOptIn, priceAlertContact: alertContact });
+    if (shareState.key === key && (shareState.status === 'loading' || shareState.status === 'ready' && Date.now() - shareState.at < SHARE_DAYS * 864e5)) return;
     Object.assign(shareState, { key, code: '', status: 'loading', error: '' });
-    API.sharePlan({ inputs: inp, result: r, mode: s.mode, serviceNo: s.mode === 'bills' ? s.service.replace(/\D/g, '') : undefined, expiresInDays: SHARE_DAYS }).then(res => {
+    API.sharePlan({ inputs: inp, result: { ...r, calcRevision: SHARE_CALC_REVISION }, mode: s.mode, serviceNo: s.mode === 'bills' ? s.service.replace(/\D/g, '') : undefined, contact, priceAlertConsent: s.priceAlertOptIn, priceAlertContact: alertContact }).then(res => {
       if (shareState.key !== key) return;
       if (!res.shareCode) throw new Error('The server did not return a share link.');
       const at = Date.now();
@@ -2391,7 +2554,7 @@ window.NexpodPdf = (() => {
     go.disabled = false;
     $('leadstatus').textContent = ''; $('leaderr').textContent = '';
     if (s.name && !$('lname').value) $('lname').value = s.name;
-    if (s.mode !== 'bills' && s.phone) $('lphone').value = s.phone;
+    if (s.phone && !$('lphone').value) $('lphone').value = s.phone;
     $('lead').showModal();
   }
   $('closelead').onclick = () => $('lead').close();
@@ -2438,6 +2601,12 @@ window.NexpodPdf = (() => {
       const made = Date.parse(data.createdAt), ends = data.expiresAt ? Date.parse(data.expiresAt) : made + SHARE_DAYS * 864e5;
       if (isFinite(ends) && Date.now() > ends) throw Object.assign(new Error(`This plan link has expired. Shared links work for ${SHARE_DAYS} days. Please make a new plan.`), { expired: true });
       sharedReadOnly = shareState.code !== incomingCode || s.step !== 5;
+      if (!sharedReadOnly && data.result.calcRevision !== SHARE_CALC_REVISION) {
+        Object.assign(shareState, { key: '', code: '', status: 'idle', error: '', at: 0 });
+        try { sessionStorage.removeItem(SHARE_KEY); } catch { /* storage unavailable */ }
+        render(); // Recalculate this tab's plan; published links retain their saved result.
+        return;
+      }
       if (sharedReadOnly) {
         s = fresh();
         s.step = 5;
@@ -2458,7 +2627,7 @@ window.NexpodPdf = (() => {
       render();
     } catch (err) {
       const local = s.step === 5 ? compute().r : null;
-      if (shareState.code === incomingCode && local) {
+      if (err.code !== 'SHARE_EXPIRED' && shareState.code === incomingCode && local) {
         sharedPlanData = { inputs: inputs(), result: local };
         render();
         return;
